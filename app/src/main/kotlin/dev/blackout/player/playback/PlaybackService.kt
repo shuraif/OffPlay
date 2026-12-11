@@ -1,0 +1,176 @@
+package dev.blackout.player.playback
+
+import android.content.Intent
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.util.EventLogger
+import android.content.pm.ApplicationInfo
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import dev.blackout.player.core.di.ApplicationScope
+import dev.blackout.player.data.settings.DecoderMode
+import dev.blackout.player.data.settings.SettingsRepository
+import dev.blackout.player.domain.repository.ProgressRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
+
+/** Owns the one ExoPlayer and its MediaSession. The UI talks to it through a `MediaController`. */
+@AndroidEntryPoint
+class PlaybackService : MediaSessionService() {
+
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var progressRepository: ProgressRepository
+    @Inject @ApplicationScope lateinit var writeScope: CoroutineScope
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var session: MediaSession? = null
+    private var ticker: ProgressTicker? = null
+    private var decoderMode = DecoderMode.HARDWARE_FIRST
+
+    private val stopWhenEmpty = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val p = session?.player ?: return
+            if (playbackState == Player.STATE_IDLE && p.mediaItemCount == 0) stopSelf()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // One tiny DataStore read so the very first player is already built in the user's decoder mode.
+        val prefs = runBlocking { settings.settings.first() }
+        decoderMode = prefs.decoderMode
+        val player = PlayerFactory.build(this, decoderMode, prefs.preferredAudioLang).also(::attachDebugLogger)
+        ticker = ProgressTicker(progressRepository, serviceScope, writeScope).also { it.attach(player) }
+        player.addListener(stopWhenEmpty)
+        session = MediaSession.Builder(this, player).setCallback(SessionCallback()).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Background play is off by default: persist, then stop. (Background modes arrive in Milestone 4.)
+        ticker?.flush()
+        pauseAllPlayersAndStopSelf()
+    }
+
+    override fun onDestroy() {
+        ticker?.flush()
+        ticker?.detach()
+        ticker = null
+        session?.run {
+            player.removeListener(stopWhenEmpty)
+            player.release()
+            release()
+        }
+        session = null
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    /** Swaps in a freshly built player, preserving queue, position, tracks, speed and play state (§5.4). */
+    private fun rebuildPlayer(mode: DecoderMode) {
+        val current = session ?: return
+        if (mode == decoderMode) return
+        val old = current.player as ExoPlayer
+        ticker?.flush()
+
+        val items = List(old.mediaItemCount) { old.getMediaItemAt(it) }
+        val index = old.currentMediaItemIndex
+        val position = old.currentPosition
+        val playWhenReady = old.playWhenReady
+        val speed = old.playbackParameters
+        val tracks = old.trackSelectionParameters
+        val repeat = old.repeatMode
+
+        val replacement = PlayerFactory.build(this, mode).also(::attachDebugLogger)
+        replacement.trackSelectionParameters = tracks
+        replacement.repeatMode = repeat
+        if (items.isNotEmpty()) {
+            replacement.setMediaItems(items, index, position)
+            replacement.playbackParameters = speed
+            replacement.prepare()
+        }
+        replacement.playWhenReady = playWhenReady
+
+        ticker?.detach()
+        old.removeListener(stopWhenEmpty)
+        current.player = replacement
+        replacement.addListener(stopWhenEmpty)
+        ticker?.attach(replacement)
+        old.release()
+        decoderMode = mode
+    }
+
+    /** Debug builds only: logs decoder choice and dropped frames (CLAUDE.md §8: logging only in debug). */
+    private fun attachDebugLogger(player: ExoPlayer) {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) player.addAnalyticsListener(EventLogger())
+    }
+
+    private inner class SessionCallback : MediaSession.Callback {
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            // Only our own UI and the system media UI may control playback.
+            val trusted = controller.packageName == packageName ||
+                session.isMediaNotificationController(controller) ||
+                controller.isTrusted
+            if (!trusted) return MediaSession.ConnectionResult.reject()
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommands.SET_DECODER_MODE)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: android.os.Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == SessionCommands.SET_DECODER_MODE.customAction &&
+                controller.packageName == packageName
+            ) {
+                val mode = SessionCommands.readDecoderMode(args)
+                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                rebuildPlayer(mode)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+        }
+
+        /** Controller items arrive without a playable URI; restore it from request metadata, `content`/`file` only. */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val resolved = mediaItems.mapNotNull { item ->
+                val uri: Uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri ?: return@mapNotNull null
+                if (uri.scheme?.lowercase() !in ALLOWED_SCHEMES) return@mapNotNull null
+                item.buildUpon().setUri(uri).build()
+            }
+            return Futures.immediateFuture(ImmutableList.copyOf(resolved))
+        }
+    }
+
+    private companion object {
+        val ALLOWED_SCHEMES = setOf("content", "file")
+    }
+}

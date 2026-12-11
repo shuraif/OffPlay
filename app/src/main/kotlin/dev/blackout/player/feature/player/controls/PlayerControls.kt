@@ -1,0 +1,193 @@
+package dev.blackout.player.feature.player.controls
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.blackout.player.R
+import dev.blackout.player.core.common.TimeFormat
+import dev.blackout.player.feature.player.PlayerAction
+import dev.blackout.player.feature.player.PlayerUiState
+import dev.blackout.player.ui.theme.Accent
+import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnBlack
+
+private val ControlSize = 48.dp
+private const val SEEK_STEP_SEC = 10
+
+/** Basic MX-style overlay: back/title/overflow on top, transport and seek bar at the bottom. */
+@Composable
+fun PlayerControls(
+    state: PlayerUiState,
+    onAction: (PlayerAction) -> Unit,
+    onBack: () -> Unit,
+    onOpenMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxSize()) {
+        Scrim(top = true, Modifier.align(Alignment.TopCenter))
+        Scrim(top = false, Modifier.align(Alignment.BottomCenter))
+
+        TopBar(state.title, onBack, onOpenMenu, Modifier.align(Alignment.TopCenter))
+
+        Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 16.dp)) {
+            SeekBar(state, onAction)
+            Transport(state, onAction)
+        }
+    }
+}
+
+/** The only gradient allowed: black scrim fading 70% → 0% (CLAUDE.md §7.1). */
+@Composable
+private fun Scrim(top: Boolean, modifier: Modifier) {
+    val colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .size(width = 0.dp, height = 140.dp)
+            .background(Brush.verticalGradient(if (top) colors else colors.reversed())),
+    )
+}
+
+@Composable
+private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, Modifier.size(ControlSize)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), tint = OnBlack)
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = OnBlack,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
+        IconButton(onClick = onOpenMenu, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
+        }
+    }
+}
+
+@Composable
+private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val duration = state.durationMs.coerceAtLeast(1L)
+    val shown = if (dragging) dragValue else state.positionMs.coerceIn(0L, duration).toFloat()
+    val seekBarLabel = stringResource(R.string.player_seek_bar)
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TimeText(shown.toLong())
+        Slider(
+            value = shown,
+            onValueChange = {
+                if (!dragging) onAction(PlayerAction.Dragging(true))
+                dragging = true
+                dragValue = it
+            },
+            onValueChangeFinished = {
+                dragging = false
+                onAction(PlayerAction.SeekTo(dragValue.toLong()))
+                onAction(PlayerAction.Dragging(false))
+            },
+            valueRange = 0f..duration.toFloat(),
+            enabled = state.durationMs > 0,
+            colors = SliderDefaults.colors(
+                thumbColor = Accent,
+                activeTrackColor = Accent,
+                inactiveTrackColor = Divider,
+                disabledThumbColor = Divider,
+                disabledActiveTrackColor = Divider,
+                disabledInactiveTrackColor = Divider,
+            ),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = seekBarLabel },
+        )
+        TimeText(state.durationMs)
+    }
+}
+
+@Composable
+private fun TimeText(ms: Long) {
+    Text(
+        text = TimeFormat.duration(ms),
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        color = OnBlack,
+    )
+}
+
+@Composable
+private fun Transport(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        ControlButton(Icons.Filled.SkipPrevious, R.string.player_previous, enabled = true) { onAction(PlayerAction.Previous) }
+        ControlButton(Icons.Filled.Replay10, R.string.player_rewind, SEEK_STEP_SEC) {
+            onAction(PlayerAction.SeekBy(-SEEK_STEP_SEC * 1000L))
+        }
+        val (icon, label) = when {
+            state.isEnded -> Icons.Filled.Replay to R.string.player_replay
+            state.isPlaying -> Icons.Filled.Pause to R.string.player_pause
+            else -> Icons.Filled.PlayArrow to R.string.player_play
+        }
+        IconButton(onClick = { onAction(PlayerAction.TogglePlay) }, Modifier.size(64.dp)) {
+            Icon(icon, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp))
+        }
+        ControlButton(Icons.Filled.Forward10, R.string.player_forward, SEEK_STEP_SEC) {
+            onAction(PlayerAction.SeekBy(SEEK_STEP_SEC * 1000L))
+        }
+        ControlButton(Icons.Filled.SkipNext, R.string.player_next, enabled = state.hasNext) { onAction(PlayerAction.Next) }
+    }
+}
+
+@Composable
+private fun ControlButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: Int,
+    formatArg: Int? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val description = if (formatArg != null) stringResource(label, formatArg) else stringResource(label)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(ControlSize)) {
+        Icon(icon, description, tint = if (enabled) OnBlack else Divider)
+    }
+}
