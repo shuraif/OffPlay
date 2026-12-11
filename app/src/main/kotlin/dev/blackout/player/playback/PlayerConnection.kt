@@ -30,6 +30,12 @@ class PlayerConnection @Inject constructor(
         return result.resultCode == SessionResult.RESULT_SUCCESS
     }
 
+    /** Sets the player's seek precision; best effort, a failure only costs scrub accuracy. */
+    suspend fun setSeekMode(mode: SeekMode) {
+        val c = controller ?: return
+        c.sendCustomCommand(SessionCommands.SET_SEEK_MODE, SessionCommands.seekModeArgs(mode)).awaitOnMain(context)
+    }
+
     /** Stops playback (persisting progress via the service) and disconnects. */
     fun release() {
         controller?.run {

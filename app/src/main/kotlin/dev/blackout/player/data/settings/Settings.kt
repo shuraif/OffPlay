@@ -35,6 +35,6 @@ data class Settings(
     val preferredSubtitleLang: String? = null,
     val autoPip: Boolean = true,
     val unlockMode: UnlockMode = UnlockMode.TAP,
-    val seekWhileDragging: Boolean = false,
+    val seekWhileDragging: Boolean = true,
     val longPressSpeed: Boolean = false,
 )

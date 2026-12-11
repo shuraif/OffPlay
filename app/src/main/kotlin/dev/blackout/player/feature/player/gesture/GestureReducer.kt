@@ -15,16 +15,27 @@ object GestureReducer {
         is GestureEvent.Down -> when {
             state != GestureState.Idle -> Transition(state)
             event.inDeadZone -> Transition(GestureState.Cancelled)
-            else -> Transition(GestureState.Pending(event.position, event.brightness, event.volume))
+            else -> Transition(
+                GestureState.Pending(event.position, event.brightness, event.volume, event.positionMs, event.durationMs),
+            )
         }
         is GestureEvent.Move -> onMove(state, event.position, config)
-        GestureEvent.SecondPointerDown ->
-            Transition(GestureState.Cancelled, if (state.isLevelDrag()) GestureEffect.LevelGestureEnded else null)
+        GestureEvent.SecondPointerDown -> Transition(
+            GestureState.Cancelled,
+            when {
+                state.isLevelDrag() -> GestureEffect.LevelGestureEnded
+                state is GestureState.Seek -> GestureEffect.SeekCancelled
+                else -> null
+            },
+        )
         GestureEvent.AllUp -> Transition(
             GestureState.Idle,
             when {
                 state is GestureState.Pending -> GestureEffect.Tap
                 state.isLevelDrag() -> GestureEffect.LevelGestureEnded
+                // Releasing exactly where the scrub started is "no seek": playback carried on meanwhile.
+                state is GestureState.Seek ->
+                    if (state.targetMs == state.startPositionMs) GestureEffect.SeekCancelled else GestureEffect.SeekCommit(state.targetMs)
                 else -> null
             },
         )
@@ -36,7 +47,12 @@ object GestureReducer {
             val dy = p.y - state.start.y
             when {
                 hypot(dx, dy) <= config.touchSlopPx -> Transition(state)
-                abs(dx) > abs(dy) * AXIS_RATIO -> Transition(GestureState.Horizontal)
+                abs(dx) > abs(dy) * AXIS_RATIO ->
+                    if (state.durationMs <= 0L) {
+                        Transition(GestureState.Horizontal)
+                    } else {
+                        seekTransition(GestureState.Seek(state.start, state.positionMs, state.durationMs, state.positionMs), p, config)
+                    }
                 // Brightness vs volume is decided by the *starting* x: < 50% width is brightness (§5.2.1).
                 state.start.x < config.widthPx / 2f -> {
                     val locked = GestureState.Brightness(state.start, state.brightness)
@@ -52,7 +68,13 @@ object GestureReducer {
             Transition(state, GestureEffect.BrightnessChanged(levelAt(state.startValue, state.start, p, config)))
         is GestureState.Volume ->
             Transition(state, GestureEffect.VolumeChanged(levelAt(state.startValue, state.start, p, config)))
+        is GestureState.Seek -> seekTransition(state, p, config)
         else -> Transition(state)
+    }
+
+    private fun seekTransition(seek: GestureState.Seek, p: Point, config: GestureConfig): Transition {
+        val target = ScrubMath.targetMs(seek.startPositionMs, p.x - seek.start.x, config.widthPx, seek.durationMs)
+        return Transition(seek.copy(targetMs = target), GestureEffect.SeekChanged(target, target - seek.startPositionMs))
     }
 
     /** Dragging the full height of the view moves the level by 100%; up is louder/brighter. */

@@ -26,10 +26,12 @@ import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
 import dev.blackout.player.feature.player.gesture.BrightnessMath
 import dev.blackout.player.feature.player.gesture.LevelKind
+import dev.blackout.player.feature.player.gesture.SeekThrottle
 import dev.blackout.player.navigation.PlayerRoute
 import dev.blackout.player.playback.PlayerConnection
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.playback.PlayerErrors
+import dev.blackout.player.playback.SeekMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -74,6 +76,14 @@ class PlayerViewModel @Inject constructor(
     private var sheetOpen = false
     private var pendingResumeMs: Long? = null
     private var indicatorHideJob: Job? = null
+    private var scrubHideJob: Job? = null
+    private var seekModeResetJob: Job? = null
+    private var scrubbing = false
+    private var seekWhileDragging = true
+    private val seekThrottle = SeekThrottle(LIVE_SEEK_INTERVAL_MS)
+    private var scrubStartMs = 0L
+    private var liveSeeked = false
+    private var resumeAfterScrub = false
     private var rememberBrightness = true
 
     private val listener = object : Player.Listener {
@@ -102,7 +112,7 @@ class PlayerViewModel @Inject constructor(
             while (isActive) {
                 delay(POSITION_POLL_MS)
                 val p = _player.value ?: continue
-                if (!dragging && p.playbackState != Player.STATE_IDLE) {
+                if (!dragging && !scrubbing && p.playbackState != Player.STATE_IDLE) {
                     _state.update { it.copy(positionMs = p.currentPosition, bufferedMs = p.bufferedPosition) }
                 }
             }
@@ -113,6 +123,7 @@ class PlayerViewModel @Inject constructor(
         try {
             val prefs = settings.settings.first()
             rememberBrightness = prefs.rememberBrightness
+            seekWhileDragging = prefs.seekWhileDragging
             _state.update {
                 it.copy(
                     decoderMode = prefs.decoderMode,
@@ -200,7 +211,7 @@ class PlayerViewModel @Inject constructor(
                 isEnded = p.playbackState == Player.STATE_ENDED,
                 title = p.mediaMetadata.title?.toString() ?: it.title,
                 durationMs = duration,
-                positionMs = if (dragging) it.positionMs else p.currentPosition,
+                positionMs = if (dragging || scrubbing) it.positionMs else p.currentPosition,
                 bufferedMs = p.bufferedPosition,
                 hasPrevious = p.hasPreviousMediaItem(),
                 hasNext = p.hasNextMediaItem(),
@@ -266,11 +277,74 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.BrightnessGesture -> showLevel(LevelKind.BRIGHTNESS, action.fraction)
             is PlayerAction.VolumeGesture -> showLevel(LevelKind.VOLUME, action.fraction)
             PlayerAction.LevelGestureEnded -> scheduleIndicatorHide()
+            is PlayerAction.ScrubChanged -> onScrubChanged(action.targetMs, action.deltaMs)
+            is PlayerAction.ScrubCommit -> onScrubCommit(action.targetMs)
+            PlayerAction.ScrubCancelled -> onScrubEnd(commitTo = null)
             // Fired while the screen is closing, when viewModelScope is about to be cancelled: write from the app scope.
             is PlayerAction.PersistBrightness -> if (rememberBrightness) {
                 appScope.launch { settings.setLastBrightness(action.fraction) }
             }
         }
+    }
+
+    /** Preview pill follows the finger; nothing is seeked until release (the "seek while dragging" setting is off). */
+    private fun onScrubChanged(targetMs: Long, deltaMs: Long) {
+        scrubHideJob?.cancel()
+        seekModeResetJob?.cancel()
+        val p = _player.value
+        if (!scrubbing) {
+            scrubbing = true
+            scrubStartMs = targetMs - deltaMs
+            liveSeeked = false
+            seekThrottle.reset()
+            hideJob?.cancel() // never auto-hide the controls mid-gesture
+            viewModelScope.launch { connection.setSeekMode(SeekMode.CLOSEST_SYNC) }
+            // Hold playback while the picture is being scrubbed so audio does not stutter between seeks.
+            if (seekWhileDragging && p != null && p.isPlaying) {
+                resumeAfterScrub = true
+                p.pause()
+            }
+        }
+        // Live preview: the frame follows the finger, at most one seek per 100 ms.
+        if (seekWhileDragging && p != null && seekThrottle.shouldSeek(System.nanoTime() / NANOS_PER_MS)) {
+            p.seekTo(targetMs)
+            liveSeeked = true
+        }
+        _state.update { it.copy(scrub = ScrubState(targetMs, deltaMs), positionMs = targetMs) }
+    }
+
+    private fun onScrubCommit(targetMs: Long) = onScrubEnd(commitTo = targetMs)
+
+    /** On release: exact seek for frame accuracy, then back to DEFAULT; the pill lingers 600 ms (§5.2.4). */
+    private fun onScrubEnd(commitTo: Long?) {
+        val p = _player.value
+        scrubbing = false
+        if (commitTo != null && p != null) {
+            viewModelScope.launch {
+                connection.setSeekMode(SeekMode.EXACT)
+                p.seekTo(commitTo)
+                // Restore DEFAULT once the seek has been issued; the next scrub switches it again anyway.
+                seekModeResetJob = launch {
+                    delay(SEEK_MODE_RESET_MS)
+                    connection.setSeekMode(SeekMode.DEFAULT)
+                }
+            }
+        } else {
+            // Cancelled: a live preview may have moved the picture, so return to where the drag began.
+            if (liveSeeked && p != null) p.seekTo(scrubStartMs)
+            viewModelScope.launch { connection.setSeekMode(SeekMode.DEFAULT) }
+        }
+        if (resumeAfterScrub) {
+            resumeAfterScrub = false
+            p?.play()
+        }
+        liveSeeked = false
+        scrubHideJob?.cancel()
+        scrubHideJob = viewModelScope.launch {
+            delay(SCRUB_HIDE_MS)
+            _state.update { it.copy(scrub = null) }
+        }
+        scheduleHide()
     }
 
     private fun showLevel(kind: LevelKind, fraction: Float) {
@@ -347,5 +421,9 @@ class PlayerViewModel @Inject constructor(
         const val AUTO_HIDE_MS = 3_500L
         const val RESTART_THRESHOLD_MS = 3_000L
         const val INDICATOR_HIDE_MS = 800L
+        const val SCRUB_HIDE_MS = 600L
+        const val LIVE_SEEK_INTERVAL_MS = 100L
+        const val NANOS_PER_MS = 1_000_000L
+        const val SEEK_MODE_RESET_MS = 1_000L
     }
 }

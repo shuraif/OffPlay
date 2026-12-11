@@ -1,6 +1,13 @@
 package dev.blackout.player.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.graphics.Color
+import dev.blackout.player.ui.theme.OnBlackMuted
+import dev.blackout.player.ui.theme.Surface1
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,12 +64,48 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                 }
             }
             BlackDivider()
+            SectionHeader(stringResource(R.string.settings_gestures))
+            ToggleRow(
+                title = stringResource(R.string.settings_seek_while_dragging),
+                summary = stringResource(R.string.settings_seek_while_dragging_desc),
+                checked = state.seekWhileDragging,
+                onCheckedChange = { onAction(SettingsAction.SetSeekWhileDragging(it)) },
+            )
+            BlackDivider()
             SectionHeader(stringResource(R.string.settings_new_badge))
             NewVideoPolicy.ALLOWED_WINDOWS_DAYS.forEach { days ->
                 val label = stringResource(if (days == 1) R.string.settings_new_badge_day else R.string.settings_new_badge_days, days)
                 Choice(label, days == state.newBadgeDays) { onAction(SettingsAction.SetNewBadgeDays(days)) }
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, summary: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = OnBlack)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = Accent,
+                uncheckedThumbColor = OnBlackMuted,
+                uncheckedTrackColor = Surface1,
+                uncheckedBorderColor = Divider,
+            ),
+        )
     }
 }
 

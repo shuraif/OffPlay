@@ -33,6 +33,8 @@ fun GestureOverlay(
     enabled: Boolean,
     readBrightness: () -> Float,
     readVolume: () -> Float,
+    readPosition: () -> Long,
+    readDuration: () -> Long,
     onEffect: (GestureEffect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -42,6 +44,8 @@ fun GestureOverlay(
     val currentOnEffect by rememberUpdatedState(onEffect)
     val currentReadBrightness by rememberUpdatedState(readBrightness)
     val currentReadVolume by rememberUpdatedState(readVolume)
+    val currentReadPosition by rememberUpdatedState(readPosition)
+    val currentReadDuration by rememberUpdatedState(readDuration)
 
     Box(
         modifier
@@ -84,7 +88,12 @@ fun GestureOverlay(
                     }
 
                     try {
-                        dispatch(GestureEvent.Down(start, deadZone, startBrightness, currentReadVolume()))
+                        dispatch(
+                            GestureEvent.Down(
+                                start, deadZone, startBrightness, currentReadVolume(),
+                                currentReadPosition(), currentReadDuration(),
+                            ),
+                        )
                         while (true) {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.filter { it.pressed }
@@ -107,6 +116,7 @@ fun GestureOverlay(
                         if (state is GestureState.Brightness || state is GestureState.Volume) {
                             currentOnEffect(GestureEffect.LevelGestureEnded)
                         }
+                        if (state is GestureState.Seek) currentOnEffect(GestureEffect.SeekCancelled)
                     }
                 }
             },
@@ -116,4 +126,5 @@ fun GestureOverlay(
 private fun Offset.toPoint() = Point(x, y)
 
 private fun GestureState.isLocked() =
-    this is GestureState.Brightness || this is GestureState.Volume || this is GestureState.Horizontal
+    this is GestureState.Brightness || this is GestureState.Volume ||
+        this is GestureState.Seek || this is GestureState.Horizontal

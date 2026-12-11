@@ -97,6 +97,9 @@
     <string name="resume_ask">Ask</string>
     <string name="resume_auto">Automatic</string>
     <string name="resume_never">Never</string>
+    <string name="settings_gestures">Gestures</string>
+    <string name="settings_seek_while_dragging">Preview while scrubbing</string>
+    <string name="settings_seek_while_dragging_desc">Move the picture as you drag. Turn off to seek only when you lift your finger.</string>
     <string name="settings_library">Library</string>
     <string name="settings_new_badge">NEW badge window</string>
     <string name="settings_new_badge_days">%d days</string>
