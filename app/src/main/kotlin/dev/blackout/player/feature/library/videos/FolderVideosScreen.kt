@@ -1,0 +1,95 @@
+package dev.blackout.player.feature.library.videos
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.blackout.player.R
+import dev.blackout.player.data.settings.LibraryViewMode
+import dev.blackout.player.domain.model.VideoItem
+import dev.blackout.player.domain.model.VideoSort
+import dev.blackout.player.domain.model.VideoSortField
+import dev.blackout.player.feature.library.components.SortSheet
+import dev.blackout.player.feature.library.components.VideoCollection
+import dev.blackout.player.feature.library.components.labelRes
+import dev.blackout.player.ui.components.BlackScaffold
+import dev.blackout.player.ui.components.BlackTopBar
+import dev.blackout.player.ui.components.EmptyState
+
+@Composable
+fun FolderVideosRoute(
+    onBack: () -> Unit,
+    onPlay: (VideoItem) -> Unit,
+    viewModel: FolderVideosViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    FolderVideosScreen(viewModel.folderName, state, viewModel::onAction, onBack, onPlay)
+}
+
+@Composable
+fun FolderVideosScreen(
+    title: String,
+    state: FolderVideosUiState,
+    onAction: (FolderVideosAction) -> Unit,
+    onBack: () -> Unit,
+    onPlay: (VideoItem) -> Unit,
+) {
+    var showSort by rememberSaveable { mutableStateOf(false) }
+    val isGrid = state.viewMode == LibraryViewMode.GRID
+
+    BlackScaffold(
+        topBar = {
+            BlackTopBar(title = title, onBack = onBack, actions = {
+                IconButton(onClick = { onAction(FolderVideosAction.ToggleViewMode) }) {
+                    Icon(
+                        imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
+                        contentDescription = stringResource(if (isGrid) R.string.action_view_list else R.string.action_view_grid),
+                    )
+                }
+                IconButton(onClick = { showSort = true }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+                }
+            })
+        },
+    ) { padding ->
+        if (!state.isLoading && state.videos.isEmpty()) {
+            EmptyState(stringResource(R.string.empty_folder_videos), Modifier.fillMaxSize())
+        } else {
+            VideoCollection(
+                videos = state.videos,
+                newIds = state.newIds,
+                viewMode = state.viewMode,
+                onVideoClick = onPlay,
+                contentPadding = padding,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    if (showSort) {
+        SortSheet(
+            fields = VideoSortField.entries,
+            selected = state.sort.field,
+            direction = state.sort.direction,
+            label = { stringResource(it.labelRes()) },
+            defaultDirection = { it.defaultDirection },
+            onSelect = { field, direction ->
+                onAction(FolderVideosAction.SortChanged(VideoSort(field, direction)))
+                showSort = false
+            },
+            onDismiss = { showSort = false },
+        )
+    }
+}
