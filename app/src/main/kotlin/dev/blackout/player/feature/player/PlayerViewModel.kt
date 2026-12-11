@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.blackout.player.core.di.ApplicationScope
 import dev.blackout.player.data.media.ExternalMediaResolver
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
@@ -23,11 +24,14 @@ import dev.blackout.player.domain.model.ResumePolicy
 import dev.blackout.player.domain.repository.LibraryRepository
 import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
+import dev.blackout.player.feature.player.gesture.BrightnessMath
+import dev.blackout.player.feature.player.gesture.LevelKind
 import dev.blackout.player.navigation.PlayerRoute
 import dev.blackout.player.playback.PlayerConnection
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.playback.PlayerErrors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -50,6 +54,7 @@ class PlayerViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val resolver: ExternalMediaResolver,
     private val getVideos: GetVideosInFolderUseCase,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<PlayerRoute>()
@@ -68,6 +73,8 @@ class PlayerViewModel @Inject constructor(
     private var dragging = false
     private var sheetOpen = false
     private var pendingResumeMs: Long? = null
+    private var indicatorHideJob: Job? = null
+    private var rememberBrightness = true
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = syncFrom(player)
@@ -105,7 +112,14 @@ class PlayerViewModel @Inject constructor(
     private suspend fun start() {
         try {
             val prefs = settings.settings.first()
-            _state.update { it.copy(decoderMode = prefs.decoderMode) }
+            rememberBrightness = prefs.rememberBrightness
+            _state.update {
+                it.copy(
+                    decoderMode = prefs.decoderMode,
+                    // lastBrightness is -1 until the user has set one; then there is nothing to restore.
+                    restoredBrightness = prefs.lastBrightness.takeIf { v -> prefs.rememberBrightness && v >= 0f },
+                )
+            }
 
             val request = buildRequest(prefs.videoSort) ?: return fail(PlayerError.FileUnreadable)
             val controller = connection.connect()
@@ -249,6 +263,33 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.StartOver -> p?.seekTo(0)
             PlayerAction.ResumeFromPrompt -> resolvePrompt(resume = true)
             PlayerAction.DeclineResumePrompt -> resolvePrompt(resume = false)
+            is PlayerAction.BrightnessGesture -> showLevel(LevelKind.BRIGHTNESS, action.fraction)
+            is PlayerAction.VolumeGesture -> showLevel(LevelKind.VOLUME, action.fraction)
+            PlayerAction.LevelGestureEnded -> scheduleIndicatorHide()
+            // Fired while the screen is closing, when viewModelScope is about to be cancelled: write from the app scope.
+            is PlayerAction.PersistBrightness -> if (rememberBrightness) {
+                appScope.launch { settings.setLastBrightness(action.fraction) }
+            }
+        }
+    }
+
+    private fun showLevel(kind: LevelKind, fraction: Float) {
+        indicatorHideJob?.cancel()
+        val percent = BrightnessMath.percent(fraction)
+        _state.update {
+            it.copy(
+                levelIndicator = LevelIndicatorState(kind, percent),
+                brightnessChangedByUser = it.brightnessChangedByUser || kind == LevelKind.BRIGHTNESS,
+            )
+        }
+    }
+
+    /** Indicator fades 800 ms after the finger lifts (§5.2.2). */
+    private fun scheduleIndicatorHide() {
+        indicatorHideJob?.cancel()
+        indicatorHideJob = viewModelScope.launch {
+            delay(INDICATOR_HIDE_MS)
+            _state.update { it.copy(levelIndicator = null) }
         }
     }
 
@@ -305,5 +346,6 @@ class PlayerViewModel @Inject constructor(
         const val POSITION_POLL_MS = 250L
         const val AUTO_HIDE_MS = 3_500L
         const val RESTART_THRESHOLD_MS = 3_000L
+        const val INDICATOR_HIDE_MS = 800L
     }
 }

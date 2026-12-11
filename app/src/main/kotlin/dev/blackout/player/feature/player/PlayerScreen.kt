@@ -10,8 +10,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +51,12 @@ import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.core.common.findActivity
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.feature.player.controls.PlayerControls
+import dev.blackout.player.feature.player.gesture.BrightnessController
+import dev.blackout.player.feature.player.gesture.GestureEffect
+import dev.blackout.player.feature.player.gesture.GestureOverlay
+import dev.blackout.player.feature.player.gesture.LevelIndicator
+import dev.blackout.player.feature.player.gesture.LevelKind
+import dev.blackout.player.playback.SystemVolume
 import dev.blackout.player.feature.player.sheets.DecoderSheet
 import dev.blackout.player.ui.components.BlackDialog
 import dev.blackout.player.ui.components.BlackSnackbarHost
@@ -103,12 +108,19 @@ fun PlayerRoute(
     PlayerWindowEffects(isPlaying = state.isPlaying, videoWidth = state.videoWidth, videoHeight = state.videoHeight)
     BackHandler(onBack = onExit)
 
+    val activity = context.findActivity()
+    val brightness = remember(activity) { activity?.let(::BrightnessController) }
+    val volume = remember { SystemVolume(context.applicationContext) }
+    BrightnessEffects(brightness, state.restoredBrightness, state.brightnessChangedByUser, onPersist = { viewModel.onAction(PlayerAction.PersistBrightness(it)) })
+
     PlayerScreen(
         state = state,
         player = player,
         snackbar = snackbar,
         onAction = viewModel::onAction,
         onBack = onExit,
+        brightness = brightness,
+        volume = volume,
         onGrantAccess = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -126,6 +138,8 @@ fun PlayerScreen(
     onAction: (PlayerAction) -> Unit,
     onBack: () -> Unit,
     onGrantAccess: () -> Unit,
+    brightness: BrightnessController? = null,
+    volume: SystemVolume? = null,
 ) {
     var showDecoderSheet by rememberSaveable { mutableStateOf(false) }
     val loadingLabel = stringResource(R.string.player_loading)
@@ -133,13 +147,27 @@ fun PlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         player?.let { VideoSurface(it) }
 
-        // Tap anywhere to toggle controls. (Gesture overlay replaces this in Milestone 3.)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    onAction(PlayerAction.ToggleControls)
-                },
+        // Gestures: tap toggles controls, left vertical drag = brightness, right = volume (§5.2). Disabled while a
+        // sheet, dialog or error is up so it never fights them.
+        GestureOverlay(
+            enabled = state.error == null && state.resumePromptMs == null && !showDecoderSheet,
+            readBrightness = { brightness?.current() ?: 0.5f },
+            readVolume = { volume?.currentFraction() ?: 0.5f },
+            onEffect = { effect ->
+                when (effect) {
+                    GestureEffect.Tap -> onAction(PlayerAction.ToggleControls)
+                    is GestureEffect.BrightnessChanged -> {
+                        brightness?.set(effect.value)
+                        onAction(PlayerAction.BrightnessGesture(effect.value))
+                    }
+                    is GestureEffect.VolumeChanged -> {
+                        // Show the level the device really reached (volume is stepped and can be refused).
+                        val reached = volume?.setFraction(effect.value) ?: (effect.value * 100).toInt()
+                        onAction(PlayerAction.VolumeGesture(reached / 100f))
+                    }
+                    GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
+                }
+            },
         )
 
         if (state.isLoading && state.error == null) {
@@ -160,6 +188,16 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 PlayerErrorView(error, state.audioOnlyAvailable, onAction, onGrantAccess)
             }
+        }
+
+        state.levelIndicator?.let { indicator ->
+            val isBrightness = indicator.kind == LevelKind.BRIGHTNESS
+            LevelIndicator(
+                visible = true,
+                kind = indicator.kind,
+                percent = indicator.percent,
+                modifier = Modifier.align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd),
+            )
         }
 
         BlackSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -259,3 +297,35 @@ private fun orientationFor(width: Int, height: Int): Int = when {
     else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
 }
 
+
+/**
+ * Applies the remembered brightness when the player opens and, on leaving, remembers the final value and hands
+ * brightness back to the system (§5.2.2). Reads the window each time so a fresh process behaves the same.
+ */
+@Composable
+private fun BrightnessEffects(
+    controller: BrightnessController?,
+    restored: Float?,
+    changedByUser: Boolean,
+    onPersist: (Float) -> Unit,
+) {
+    val persist by rememberUpdatedState(onPersist)
+    val userChanged by rememberUpdatedState(changedByUser)
+    var applied by remember { mutableStateOf(false) }
+    var overridden by remember { mutableStateOf(false) }
+
+    LaunchedEffect(restored) {
+        if (!applied && restored != null) {
+            controller?.set(restored)
+            applied = true
+            overridden = true
+        }
+    }
+    DisposableEffect(controller) {
+        onDispose {
+            // Remember only a value that was applied or changed here; never write the system's own level back.
+            if (controller != null && (overridden || userChanged)) persist(controller.current())
+            controller?.restoreSystem()
+        }
+    }
+}

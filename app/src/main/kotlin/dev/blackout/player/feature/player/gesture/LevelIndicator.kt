@@ -1,0 +1,98 @@
+package dev.blackout.player.feature.player.gesture
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeMute
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.material.icons.filled.BrightnessLow
+import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.blackout.player.R
+import dev.blackout.player.ui.theme.Accent
+import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnBlack
+import dev.blackout.player.ui.theme.Surface1
+import dev.blackout.player.ui.theme.TabularNumbers
+
+enum class LevelKind { BRIGHTNESS, VOLUME }
+
+/** Vertical pill with an icon, a fill bar and `NN%`, shown at the screen edge of the gesture's side (§5.2.2). */
+@Composable
+fun LevelIndicator(
+    visible: Boolean,
+    kind: LevelKind,
+    percent: Int,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(if (kind == LevelKind.BRIGHTNESS) R.string.indicator_brightness else R.string.indicator_volume)
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+        Column(
+            Modifier
+                .padding(horizontal = 32.dp)
+                .width(56.dp)
+                .height(200.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Surface1.copy(alpha = 0.9f))
+                .padding(vertical = 12.dp)
+                .semantics { contentDescription = "$label $percent%" },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(kind.icon(percent), contentDescription = null, tint = OnBlack, modifier = Modifier.size(24.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .width(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Divider),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(percent.coerceIn(0, 100) / 100f)
+                        .background(Accent),
+                )
+            }
+            Text("$percent%", style = TabularNumbers, color = OnBlack)
+        }
+    }
+}
+
+private fun LevelKind.icon(percent: Int): ImageVector = when (this) {
+    LevelKind.BRIGHTNESS -> when {
+        percent < 34 -> Icons.Filled.BrightnessLow
+        percent < 67 -> Icons.Filled.BrightnessMedium
+        else -> Icons.Filled.BrightnessHigh
+    }
+    LevelKind.VOLUME -> when {
+        percent == 0 -> Icons.AutoMirrored.Filled.VolumeMute
+        percent < 50 -> Icons.AutoMirrored.Filled.VolumeDown
+        else -> Icons.AutoMirrored.Filled.VolumeUp
+    }
+}
