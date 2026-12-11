@@ -1,0 +1,40 @@
+package dev.blackout.player.data.settings
+
+import dev.blackout.player.domain.model.FolderSort
+import dev.blackout.player.domain.model.NewVideoPolicy
+import dev.blackout.player.domain.model.VideoSort
+
+enum class DecoderMode { HARDWARE_FIRST, SOFTWARE_PREFERRED }
+enum class BackgroundPlay { OFF, AUDIO_ONLY, AUDIO_WHEN_SCREEN_OFF }
+enum class ResumeBehavior { ASK, AUTO, NEVER }
+enum class LibraryViewMode { LIST, GRID }
+enum class UnlockMode { TAP, LONG_PRESS }
+enum class SubtitleColor { WHITE, YELLOW }
+enum class SubtitleEdge { OUTLINE, DROP_SHADOW, NONE }
+
+/** Typed snapshot of every DataStore preference listed in CLAUDE.md §5.5. */
+data class Settings(
+    val decoderMode: DecoderMode = DecoderMode.HARDWARE_FIRST,
+    val backgroundPlay: BackgroundPlay = BackgroundPlay.OFF,
+    val allowPassthrough: Boolean = false,
+    val resumeBehavior: ResumeBehavior = ResumeBehavior.AUTO,
+    val seekStepSec: Int = 10,
+    val defaultSpeed: Float = 1.0f,
+    val rememberSpeed: Boolean = false,
+    val rememberBrightness: Boolean = true,
+    val lastBrightness: Float = -1f,
+    val keepBoost: Boolean = false,
+    val libraryViewMode: LibraryViewMode = LibraryViewMode.LIST,
+    val folderSort: FolderSort = FolderSort(),
+    val videoSort: VideoSort = VideoSort(),
+    val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,
+    val subtitleSize: Float = 1.0f,
+    val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
+    val subtitleEdge: SubtitleEdge = SubtitleEdge.OUTLINE,
+    val preferredAudioLang: String? = null,
+    val preferredSubtitleLang: String? = null,
+    val autoPip: Boolean = true,
+    val unlockMode: UnlockMode = UnlockMode.TAP,
+    val seekWhileDragging: Boolean = false,
+    val longPressSpeed: Boolean = false,
+)

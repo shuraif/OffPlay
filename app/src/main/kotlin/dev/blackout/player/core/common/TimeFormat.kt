@@ -1,0 +1,23 @@
+package dev.blackout.player.core.common
+
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+object TimeFormat {
+    /** `4:05` or `1:23:45`. Used for duration pills. */
+    fun duration(ms: Long): String {
+        val totalSec = (ms.coerceAtLeast(0L) / 1000L)
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val s = totalSec % 60
+        return if (h > 0) {
+            String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s)
+        } else {
+            String.format(Locale.ROOT, "%d:%02d", m, s)
+        }
+    }
+
+    fun date(epochSec: Long, locale: Locale = Locale.getDefault()): String =
+        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(epochSec * 1000L))
+}
