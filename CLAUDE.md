@@ -1,0 +1,1015 @@
+# CLAUDE.md — Blackout Player (Offline-First, Ad-Free, MX-Player-Style Video Player)
+
+> This file is the single source of truth for architecture, conventions, and build order.
+> Read it fully before writing code. When a request conflicts with this file, stop and ask.
+> Version pins below were chosen at authoring time. Run a dependency check before Milestone 1
+> and bump patch/minor versions only; never change the pinned Media3 / NextLib FFmpeg pair
+> (they must stay in lockstep: Media3 `1.9.0` ↔ NextLib `1.9.0-0.10.0`).
+
+---
+
+## 1. Project Overview & Architecture
+
+**Blackout Player** is a native Android video player for local files. It reproduces the
+workflow and gesture feel of classic MX Player with three hard product rules:
+
+1. **Offline-first.** No `INTERNET` permission. No analytics, crash SDKs, ads, or telemetry.
+2. **100% ad-free.** No ad SDKs, no promo banners, no upsell screens. Ever.
+3. **True AMOLED black.** `#000000` backgrounds, no tinted Material 3 surfaces.
+
+### 1.1 Architecture: Single-Activity MVVM + Unidirectional Data Flow (UDF)
+
+```
+┌──────────────────────────── MainActivity (only Activity) ────────────────────────────┐
+│  Compose NavHost:  Folders ─▶ FolderVideos ─▶ Player      Search      Settings       │
+└───────────────┬──────────────────────────────────────────────────────────────────────┘
+                │ collectAsStateWithLifecycle()                 ▲ onAction(UiAction)
+                ▼                                               │
+        ┌───────────────┐   StateFlow<UiState>         ┌──────────────────┐
+        │   Composable  │◀─────────────────────────────│    ViewModel     │
+        │   (stateless) │──────────────────────────────▶│ reduce(action)  │
+        └───────────────┘   UiAction / one-shot Effect  └────────┬─────────┘
+                                                                 │ suspend / Flow
+                                      ┌──────────────────────────┴───────────────┐
+                                      │  Domain: UseCases (pure Kotlin)          │
+                                      └──────────────┬───────────────────────────┘
+                     ┌───────────────────────────────┼────────────────────────────┐
+                     ▼                               ▼                            ▼
+          MediaStoreDataSource             Room (progress, history)      DataStore (settings)
+```
+
+**UDF rules (mandatory):**
+- Each screen has exactly one `UiState` (immutable `data class`), one `UiAction` (sealed interface),
+  and optionally one `UiEffect` (sealed interface, delivered via `Channel` → `receiveAsFlow()`).
+- Composables are **stateless** w.r.t. business state: they receive `state` + `onAction`.
+  Ephemeral UI state (e.g. "is the sort sheet open") may use `rememberSaveable`.
+- ViewModels never hold `Context`, `Activity`, `View`, or Compose types.
+- State is exposed as `StateFlow` built with `stateIn(viewModelScope, WhileSubscribed(5_000), initial)`.
+- Repositories return `Flow`/`suspend`; no callbacks leaking into UI.
+
+### 1.2 Playback Ownership
+
+- A single `ExoPlayer` instance lives inside `PlaybackService : MediaSessionService`.
+- The UI talks to it through a `MediaController` (wrapped by `PlayerConnection`) plus
+  **custom `SessionCommand`s** for things the standard `Player` API lacks:
+  `SET_AUDIO_BOOST`, `SET_DECODER_MODE`, `SET_SUBTITLE_DELAY`, `SET_BACKGROUND_PLAY`.
+- `LoudnessEnhancer` and the `DefaultRenderersFactory` live in the service (they need the
+  player's `audioSessionId` and are rebuilt on decoder-mode change).
+- The player screen's `PlayerViewModel` owns gesture/overlay UI state; the service owns playback truth.
+
+### 1.3 Dependency Injection
+
+Hilt with **KSP** (not kapt). `@HiltViewModel` for all ViewModels; `@AndroidEntryPoint` on
+`MainActivity` and `PlaybackService`.
+
+---
+
+## 2. Platform & Version Support Matrix
+
+| Item | Value | Notes |
+|---|---|---|
+| `minSdk` | **33** (Android 13) | Enables `READ_MEDIA_VIDEO`, per-app language, notification runtime permission, photo-picker era APIs |
+| `targetSdk` | **35** (Android 15) | Must handle edge-to-edge enforcement and 16 KB-page-size native libs |
+| `compileSdk` | **36** | Required by current AndroidX; `targetSdk` stays 35 |
+| Java / JVM target | **17** | `jvmToolchain(17)` |
+| Kotlin | 2.2.x (K2) | Compose compiler via `kotlin.compose` plugin |
+| KSP | matches Kotlin | Room + Hilt |
+| AGP | 8.13.x | |
+| Media3 / ExoPlayer | **1.9.0** | `exoplayer`, `session`, `ui-compose` |
+| FFmpeg decoder | `io.github.anilbeesetti:nextlib-media3ext:1.9.0-0.10.0` | Prebuilt, Maven Central, GPL-3.0 (replaces Jellyfin; see Deviations) |
+| ABIs | `arm64-v8a`, `armeabi-v7a`, `x86_64` | `x86_64` for emulator only; keep release APK split per ABI |
+| Material | Material 3 (Compose) | Dynamic color **disabled** |
+| Orientation | `fullSensor` list screens, auto by aspect ratio in player | |
+| PiP | API 31+ auto-enter (`setAutoEnterEnabled`) | min 33 so always available |
+
+**Android 14/15 specifics to honor:**
+- Android 14+ "Selected photos access": do **not** declare `READ_MEDIA_VISUAL_USER_SELECTED`.
+  Treat any non-granted state as "no access" and show the permission rationale screen.
+- Foreground service type `mediaPlayback` is required (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`).
+- Edge-to-edge is enforced on 15: always call `enableEdgeToEdge()` and consume insets explicitly.
+- Native `.so` files from the FFmpeg extension must be 16 KB-aligned on newer devices;
+  keep `packaging { jniLibs { useLegacyPackaging = false } }` and verify with
+  `check_elf_alignment` before release (see Milestone 4).
+
+---
+
+## 3. Build Configuration
+
+### 3.1 `gradle/libs.versions.toml`
+
+```toml
+[versions]
+agp                = "8.13.0"
+kotlin             = "2.2.20"
+ksp                = "2.2.20-2.0.3"
+coreKtx            = "1.17.0"
+composeBom         = "2025.10.00"
+activityCompose    = "1.11.0"
+lifecycle          = "2.9.4"
+navigationCompose  = "2.9.5"
+media3             = "1.9.0"
+nextlib            = "1.9.0-0.10.0"     # NextLib FFmpeg audio+video decoders; first segment MUST equal media3
+room               = "2.8.2"
+datastore          = "1.1.7"
+coil               = "3.3.0"
+hilt               = "2.57.1"
+hiltNavCompose     = "1.3.0"
+coroutines         = "1.10.2"
+serialization      = "1.9.0"            # navigation type-safe routes
+junit              = "4.13.2"
+mockk              = "1.14.5"
+turbine            = "1.2.1"
+androidxTestExt    = "1.3.0"
+espresso           = "3.7.0"
+
+[libraries]
+# AndroidX core / Compose
+androidx-core-ktx              = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose      = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime     = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-navigation-compose    = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
+compose-bom                    = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-ui                     = { module = "androidx.compose.ui:ui" }
+compose-ui-graphics            = { module = "androidx.compose.ui:ui-graphics" }
+compose-ui-tooling             = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview     = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-material3              = { module = "androidx.compose.material3:material3" }
+compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+compose-ui-test-junit4         = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest       = { module = "androidx.compose.ui:ui-test-manifest" }
+
+# Media3
+media3-exoplayer               = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-session                 = { module = "androidx.media3:media3-session", version.ref = "media3" }
+media3-ui-compose              = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
+media3-common-ktx              = { module = "androidx.media3:media3-common-ktx", version.ref = "media3" }
+nextlib-media3ext              = { module = "io.github.anilbeesetti:nextlib-media3ext", version.ref = "nextlib" }
+
+# Persistence
+room-runtime                   = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-ktx                       = { module = "androidx.room:room-ktx", version.ref = "room" }
+room-compiler                  = { module = "androidx.room:room-compiler", version.ref = "room" }
+room-testing                   = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+
+# Images (video thumbnails only; NO coil-network-*)
+coil-compose                   = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-video                     = { module = "io.coil-kt.coil3:coil-video", version.ref = "coil" }
+
+# DI
+hilt-android                   = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-compiler                  = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+hilt-navigation-compose        = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNavCompose" }
+
+# Kotlin
+kotlinx-coroutines-android     = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test        = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json     = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+
+# Test
+junit                          = { module = "junit:junit", version.ref = "junit" }
+mockk                          = { module = "io.mockk:mockk", version.ref = "mockk" }
+turbine                        = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+androidx-test-ext-junit        = { module = "androidx.test.ext:junit", version.ref = "androidxTestExt" }
+androidx-test-espresso-core    = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
+
+[plugins]
+android-application  = { id = "com.android.application", version.ref = "agp" }
+kotlin-android       = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose       = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp                  = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt                 = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+```
+
+### 3.2 `app/build.gradle.kts`
+
+```kotlin
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "dev.blackout.player"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "dev.blackout.player"
+        minSdk = 33
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        debug { applicationIdSuffix = ".debug" }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures { compose = true }
+
+    packaging {
+        jniLibs { useLegacyPackaging = false }   // keeps .so uncompressed + page-aligned
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+}
+
+kotlin { jvmToolchain(17) }
+
+ksp {
+    arg("room.schemaDirectory", "$projectDir/schemas")
+    arg("room.incremental", "true")
+    arg("room.generateKotlin", "true")
+}
+
+dependencies {
+    // Compose
+    val composeBom = platform(libs.compose.bom)
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    // AndroidX
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
+
+    // Media3 (ExoPlayer) + NextLib FFmpeg audio/video decoders (GPL-3.0)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui.compose)
+    implementation(libs.media3.common.ktx)
+    implementation(libs.nextlib.media3ext)
+
+    // Persistence
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.androidx.datastore.preferences)
+
+    // Thumbnails (local video frames only)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.video)
+
+    // DI
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.hilt.navigation.compose)
+
+    // Coroutines
+    implementation(libs.kotlinx.coroutines.android)
+
+    // Tests
+    testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.turbine)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.room.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.compose.ui.test.junit4)
+}
+```
+
+### 3.3 `app/proguard-rules.pro`
+
+```pro
+# NextLib FFmpeg renderers are called from native code (JNI) by class and method name.
+-keep class io.github.anilbeesetti.nextlib.** { *; }
+-keep class androidx.media3.decoder.VideoDecoderOutputBuffer { *; }
+-dontwarn androidx.media3.**
+```
+
+### 3.4 Forbidden dependencies
+
+Do **not** add: any ads SDK, Firebase, Google Play Services, analytics/crash libraries,
+`coil-network-*`, OkHttp/Retrofit, Glide, Picasso, kapt, ViewBinding/XML layouts for UI
+(Compose only), `media3-ui` (the View-based `PlayerView`), or `media3-exoplayer-hls/dash/rtsp`
+(streaming is out of scope; keeps APK small and the app provably offline).
+
+---
+
+## 4. Supported Formats
+
+> Matrix reflects what ExoPlayer's `DefaultExtractorsFactory` + device `MediaCodec` + the NextLib
+> FFmpeg audio/video extension can deliver. Anything marked *device-dependent* is decided by the SoC.
+
+### 4.1 Containers
+
+| Container | Extensions | Support |
+|---|---|---|
+| MP4 / fragmented MP4 / MOV | `.mp4 .m4v .mov` | Full |
+| Matroska / WebM | `.mkv .webm .mka` | Full (primary target) |
+| MPEG-TS / M2TS | `.ts .m2ts .mts` | Full |
+| MPEG-PS | `.mpg .mpeg .vob` | Full |
+| 3GP | `.3gp .3g2` | Full |
+| FLV | `.flv` | Full |
+| Ogg | `.ogv .ogg` | Full |
+| AVI / WMV / ASF / RMVB | `.avi .wmv .rmvb` | **Not guaranteed.** Verify against the extractor list at Milestone 2; if unsupported show a clear "Format not supported" error screen, never a crash |
+
+### 4.2 Video codecs (hardware `MediaCodec` only)
+
+| Codec | Notes |
+|---|---|
+| H.264 / AVC | All devices |
+| H.265 / HEVC (incl. Main10, HDR10) | Device-dependent |
+| VP8 / VP9 | VP9 widely HW-supported |
+| AV1 | Device-dependent; **no software AV1 decoder is bundled** |
+| MPEG-2 / MPEG-4 Part 2 / H.263 | Device-dependent |
+| Dolby Vision | Played via `MediaCodec` when the device exposes the profile; otherwise falls back to base layer (HEVC) where the stream allows |
+
+The NextLib extension adds FFmpeg **software video decoders** (H.264, HEVC incl. 10-bit, VP8/VP9, MPEG-2) that
+are used when no `MediaCodec` decoder can handle a stream (see Deviations). AV1 software decoding is not enabled.
+The "software decoding" toggle prefers software `MediaCodec` implementations (e.g. `c2.android.*`) first. See §5.4.
+
+### 4.3 Audio codecs
+
+| Codec | Decoded by | Notes |
+|---|---|---|
+| AAC (LC, HE-AAC) | `MediaCodec` (FFmpeg fallback) | |
+| MP3, Vorbis, Opus, FLAC, PCM, ALAC | `MediaCodec` or FFmpeg | |
+| **AC-3 (Dolby Digital)** | `MediaCodec` if present, else **FFmpeg** | |
+| **E-AC-3 (Dolby Digital Plus)** | `MediaCodec` if present, else **FFmpeg** | Atmos JOC streams play as the 5.1/7.1 E-AC-3 bed |
+| **DTS** (core) | **FFmpeg** | No phone ships a DTS `MediaCodec` |
+| **DTS-HD (HRA / MA)** | **FFmpeg** | Decoded as far as the FFmpeg `dca` decoder supports; may degrade to the core layer |
+| **TrueHD / MLP** | **FFmpeg** | Atmos-in-TrueHD plays as the 7.1 bed |
+
+Output is always PCM down-mixed/up-mixed by `AudioTrack` unless the connected sink advertises
+passthrough; passthrough is attempted automatically for AC-3/E-AC-3/DTS when supported and the
+user setting **Allow audio passthrough** (default **off**) is enabled.
+
+### 4.4 Subtitles
+
+| Format | Extension | Embedded in MKV/MP4 | External sidecar |
+|---|---|---|---|
+| SubRip | `.srt` | yes | yes |
+| WebVTT | `.vtt` | yes | yes |
+| SubStation Alpha / Advanced | `.ssa` `.ass` | yes | yes — Media3 renders text + basic styling (colour, bold/italic, alignment); complex ASS effects/karaoke are **not** supported and must degrade to plain text, never crash |
+| Bitmap (PGS, VobSub, DVB) | — | yes (display only) | no |
+| TTML / CEA-608/708 | — | yes | n/a |
+
+External subtitle discovery: auto-detect same-basename sidecar files next to the video (when the
+file path is resolvable through MediaStore) **plus** manual pick via `ActivityResultContracts.OpenDocument`
+(`text/*`, `application/x-subrip`, `*/*` filtered by extension). Encoding: detect UTF-8/UTF-16 BOM,
+fall back to Windows-1252.
+
+---
+
+## 5. Functional Specifications (MVP)
+
+### 5.1 Feature 1 — Local Folder Browser & External Intent Handling
+
+#### 5.1.1 Permission flow
+- Request **only** `READ_MEDIA_VIDEO` (runtime) and `POST_NOTIFICATIONS` (deferred until the first time
+  background audio is enabled or playback service starts — not at launch).
+- First launch: full-screen rationale (black, one icon, one sentence, one button). If permanently denied,
+  show an "Open app settings" button. The app must never ask for storage/all-files access.
+
+#### 5.1.2 MediaStore query
+Query `MediaStore.Video.Media.EXTERNAL_CONTENT_URI` (via `MediaStore.VOLUME_EXTERNAL`) with projection:
+
+`_ID, DISPLAY_NAME, BUCKET_ID, BUCKET_DISPLAY_NAME, RELATIVE_PATH, DURATION, WIDTH, HEIGHT, SIZE, DATE_ADDED, DATE_MODIFIED, MIME_TYPE`
+
+- Run on `Dispatchers.IO`; map to `VideoItem`; group in memory by `BUCKET_ID` into `VideoFolder`.
+- Register a `ContentObserver` on the collection (wrapped in a `callbackFlow`, debounced 500 ms) so the list
+  refreshes after files are added/deleted.
+- Exclude rows with `DURATION <= 0` or `IS_PENDING = 1`.
+
+```kotlin
+data class VideoItem(
+    val id: Long, val uri: Uri, val name: String, val folderId: Long, val folderName: String,
+    val durationMs: Long, val width: Int, val height: Int, val sizeBytes: Long,
+    val dateAddedSec: Long, val mimeType: String,
+    // joined from Room:
+    val progressMs: Long = 0L, val watched: Boolean = false, val everPlayed: Boolean = false,
+)
+data class VideoFolder(val id: Long, val name: String, val path: String,
+                       val videoCount: Int, val newCount: Int, val totalSizeBytes: Long)
+```
+
+#### 5.1.3 Folder list screen
+- Row: folder icon, name, path (secondary), **video count**, total size, and a **`NEW` badge**
+  (small outlined pill, accent colour) if the folder contains ≥1 NEW video.
+- **NEW definition:** `dateAddedSec` within the last **7 days** AND no Room progress row (never opened).
+  The badge clears per-video the first time it is opened. The window (1/3/7/30 days) is a setting.
+- Sort: Name, Date added (folder's newest video), Video count, Total size; ascending/descending.
+- Search: top-bar search icon expands a field; searches **all videos across folders** by `DISPLAY_NAME`
+  (case-insensitive, `Collator`-based), results shown as the video row component.
+- Pull-to-refresh re-queries MediaStore.
+
+#### 5.1.4 Folder videos screen
+Video row/grid cell (toggle list ↔ grid, persisted in DataStore):
+- Thumbnail via Coil 3 `coil-video` (frame at ~10% of duration; `videoFrameMillis`; memory + disk cache on).
+- Overlays: **duration** pill (bottom-right), **resolution tag** (`480p/720p/1080p/1440p/4K/8K`, derived from the
+  larger of the short side; show `HDR`-less — do not guess HDR), **`NEW`** badge (top-left),
+  **watched check** icon when `watched`.
+- **Resume progress bar:** 3 dp bar flush to the thumbnail bottom, accent colour on `#1F1F1F` track, shown when
+  `0 < progress < 95%`.
+- Title (max 2 lines), size + date secondary text.
+- Sort: Name, Date, Size, Duration, Resolution, Last played; asc/desc. Long-press → multi-select
+  (mark watched/unwatched, share, delete via `MediaStore.createDeleteRequest`). Delete is the only destructive
+  action; always confirmed by the system dialog.
+
+#### 5.1.5 External `ACTION_VIEW` handling
+Manifest intent-filter on `MainActivity` (or a thin `PlayerEntry` route inside it):
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="content"/>
+    <data android:scheme="file"/>
+    <data android:mimeType="video/*"/>
+    <data android:mimeType="application/x-matroska"/>
+    <data android:mimeType="application/mp4"/>
+    <data android:mimeType="application/vnd.rn-realmedia"/>
+</intent-filter>
+```
+- Handle in both `onCreate` and `onNewIntent` (`launchMode="singleTask"`).
+- `content://` → pass the `Uri` straight to `MediaItem` (use `ContentResolver` `OpenableColumns` for the title).
+  Do **not** require `READ_MEDIA_VIDEO` to play a URI the caller granted (`FLAG_GRANT_READ_URI_PERMISSION`).
+- `file://` → allowed (ExoPlayer `FileDataSource`); with `READ_MEDIA_VIDEO` granted, shared-storage paths work.
+  If unreadable, show a friendly error with "Grant access" CTA. Never crash.
+- Resume key for external URIs: if the URI resolves to a MediaStore row use `mediaStoreId`;
+  otherwise `sha256(uri.toString()) + size + displayName`.
+- When launched externally, queue = that single item, plus (if resolvable to a MediaStore bucket and permission
+  is granted) a **"Play next in folder"** queue of siblings. Back from the player returns to the caller, not the library.
+- Honour `EXTRA_TITLE`, and the `position` extra (ms) used by some file managers.
+
+### 5.2 Feature 2 — MX-Style Gesture Overlay
+
+All gestures live in one composable, `GestureOverlay`, wrapping the video surface. It uses a **single
+`pointerInput` block with `awaitEachGesture` + `awaitPointerEvent`** (no stacked `detectDragGestures`
+blocks — they fight over events). The block is an explicit **axis-locked state machine**.
+
+#### 5.2.1 State machine
+
+```
+                ┌──────────────────────── all pointers up ───────────────────────┐
+                ▼                                                                 │
+   ┌──────┐ down ┌─────────┐ moved > touchSlop (8dp) ┌───────────────────────────┐ │
+   │ Idle │─────▶│ Pending │────────────────────────▶│ Decide axis (first move)  │ │
+   └──────┘      └────┬────┘                         └──┬────────┬────────┬──────┘ │
+                      │ up before slop                  │        │        │        │
+                      ▼                                 ▼        ▼        ▼        │
+              Tap / DoubleTap                 HorizontalSeek  LeftVertical  RightVertical
+              resolution (§5.2.4)                 (lock)    (Brightness)   (Volume)  │
+                                                      └────────┴────────┴────────────┘
+   2nd pointer down in Pending/any one-finger state ──▶ cancel current gesture ──▶ PinchZoom (lock until all up)
+```
+
+Rules:
+- **Axis lock:** on first crossing of slop, if `|dx| > |dy| * 1.2` → horizontal; else vertical. Vertical picks
+  brightness vs volume by the **starting x**: `< 50%` width = brightness, `≥ 50%` = volume. Once locked, the axis
+  does not change until all pointers lift.
+- **Edge dead-zones:** ignore touches starting within the system-gesture insets
+  (`WindowInsets.systemGestures`) and 24 dp from top/bottom, so back/home/notification gestures still work.
+- **Consume** pointer changes only after the axis is locked so taps still reach the controls overlay.
+- Overlay is disabled (no gestures) while **Locked** (§5.2.6) and while a bottom sheet is open.
+- State is a sealed class `GestureState { Idle, Pending, Seek, Brightness, Volume, Zoom }`; the reducer is a pure
+  function `reduce(state, event): GestureState` and **must be unit-tested** (no Compose needed).
+
+#### 5.2.2 Brightness (left vertical drag)
+- Independent of system brightness: write `window.attributes.screenBrightness` (`0.0f–1.0f`) via the Activity window.
+  Never write `Settings.System` (no `WRITE_SETTINGS`).
+- Display range **0–100%**; floor the actual value at `0.01f` to avoid some panels turning off, but show `0%`.
+- Starting value = current window brightness, or `Settings.System.SCREEN_BRIGHTNESS/255` if the window is `-1`.
+- Sensitivity: dragging the full height of the screen = 100%. Provide haptic tick at 0/50/100%.
+- Persist last value in DataStore; restore on next playback (setting "Remember brightness", default on).
+  Restore `-1` (system) on leaving the player.
+- Indicator: vertical pill at left with sun icon and `NN%`, fades 800 ms after release.
+
+#### 5.2.3 Volume & software boost (right vertical drag)
+- Model a single continuous value `v ∈ [0, 200]` percent.
+  - `0–100%` → `AudioManager.setStreamVolume(STREAM_MUSIC, round(v/100 * max), 0)`; `LoudnessEnhancer` gain = 0.
+  - `101–200%` → stream volume pinned at `max`; `LoudnessEnhancer.setTargetGain(((v-100)/100f * BOOST_MAX_MB).toInt())`
+    with `BOOST_MAX_MB = 1500` (≈ +15 dB; tune on device, hard-cap at 2000).
+- `LoudnessEnhancer` is created on `player.audioSessionId` inside the service and **re-created on
+  `Player.Listener.onAudioSessionIdChanged`**. Wrap in try/catch (`RuntimeException` on some OEMs); if unavailable,
+  clamp the UI at 100% and show a one-time toast.
+- Indicator turns accent→amber above 100% and shows `NN%`. Sync with hardware volume keys
+  (`KEYCODE_VOLUME_UP/DOWN` at ≥100% continue into the boost range).
+- Reset boost to 0 when playback ends or the app leaves the player (unless setting "Keep boost" is on).
+
+#### 5.2.4 Horizontal drag — frame-accurate scrubbing
+- While dragging: `player.setSeekParameters(SeekParameters.CLOSEST_SYNC)` for responsiveness; do **not** seek on
+  every move — throttle to one `seekTo` per 100 ms **or** show only the preview pill and seek on release
+  (user setting "Seek while dragging", default off).
+- On release: `setSeekParameters(SeekParameters.EXACT)` then `seekTo(target)` for frame accuracy; restore
+  `DEFAULT` afterwards.
+- Mapping: `deltaMs = (dx / screenWidthPx) * scrubSpanMs`, where `scrubSpanMs = clamp(duration * 0.5, 30_000, 180_000)`.
+  Clamp target to `[0, duration]`.
+- **Preview pill** (center-top, `#0D0D0D` at 90% alpha, 12 dp radius): large target time `01:23:45`, below it the delta
+  `+00:32` / `−01:10` coloured green/red; hides 600 ms after release.
+- Pause progress persistence ticks while scrubbing; write once on release.
+
+#### 5.2.5 Tap zones
+Tap resolution happens in the same state machine (no slop crossed). Double-tap window = **300 ms**,
+`doubleTapSlop` = 100 dp.
+- Zones are by x-position: **left 35%** → seek **−10 s**; **center 30%** → **Play/Pause**; **right 35%** → seek **+10 s**.
+- Repeated double-taps within 600 ms accumulate (`−20s`, `−30s` …) with a ripple + `±Ns` label in that zone.
+- **Single tap** anywhere toggles the controls overlay (decided after the double-tap window expires).
+- Seek step (10 s) is a setting: 5/10/15/30 s.
+
+#### 5.2.6 Pinch-to-zoom, pan & aspect ratio
+- Two-finger pinch: scale `1.0x–4.0x`, anchored on the pinch centroid; two-finger drag pans.
+  Implementation: `graphicsLayer { scaleX; scaleY; translationX; translationY }` on the video surface container,
+  with translation clamped to `((scale-1) * size / 2)` so the video can't leave the viewport.
+- When `scale > 1.0`: one-finger drag pans (seek/brightness/volume are suspended); a "Reset zoom `1.0x`" chip
+  appears. Double-tap zones keep working.
+- Zoom indicator pill `2.3x` while pinching; scale snaps to `1.0` within ±0.05.
+- **Aspect ratio cycle** (button in controls; also persisted per-session): `Fit` → `Crop` → `Stretch` → `100%`.
+  - **Fit:** `ContentScale.Fit` (letterbox).
+  - **Crop:** `ContentScale.Crop` (fill, cut overflow).
+  - **Stretch:** `ContentScale.FillBounds`.
+  - **100% Original:** render at native pixel size (1 video px = 1 device px, centred; if larger than the viewport it
+    is pannable). Use a custom size modifier — `ContentFrame` content scale alone cannot express this.
+  - Changing aspect mode resets zoom to `1.0`. Show a 1 s label `Fit / Crop / Stretch / 100%`.
+- Use `media3-ui-compose` `PlayerSurface` (`SURFACE_TYPE_SURFACE_VIEW`; `TEXTURE_VIEW` only if a
+  zoom bug on a device requires it — SurfaceView is preferred for battery and DRM-free HDR).
+
+#### 5.2.7 Screen touch lock
+- Lock button in the controls row. On lock: hide all controls, consume **every** pointer event, ignore volume keys
+  only if setting "Lock volume keys" is on.
+- Any touch shows a floating **`Unlock`** button (centered-bottom, `#0D0D0D`, 1 dp `#1F1F1F` border, lock-open icon).
+  It auto-hides after 3 s. Long-press or tap to unlock (setting; default **tap**).
+- System back while locked shows a "Screen locked" toast and does nothing. PiP/home still work.
+
+#### 5.2.8 Controls overlay (non-gesture)
+Top bar: back, title, audio/subtitle quick buttons, overflow. Bottom: seek bar (current/total time), prev,
+play/pause, next, then row: lock, aspect, rotate, speed chip, tracks, PiP. Auto-hide after 3.5 s; never auto-hide
+while a sheet is open or the user is dragging the seek bar. All controls ≥ 48 dp touch targets.
+
+### 5.3 Feature 3 — Tracks, Subtitles, Speed, PiP & Background Audio
+
+#### 5.3.1 Audio tracks
+- Bottom sheet lists `Tracks.Group`s of `C.TRACK_TYPE_AUDIO`: `Language (display name) · codec · channels · bitrate`
+  (e.g. `English · E-AC-3 · 5.1`). Unsupported tracks greyed with reason (`Unsupported by device`).
+- Select via `TrackSelectionParameters.Builder().setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))`.
+- Remember the user's preferred audio language per app (DataStore `preferredAudioLang`) and apply with
+  `setPreferredAudioLanguages(...)` at player build.
+
+#### 5.3.2 Subtitles
+- Sheet sections: **Off**, **Embedded** (text + bitmap tracks), **External** (`Add subtitle file…`), and **Style**.
+- External files are attached with `MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(...).setLanguage(...)
+  .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()`; MIME by extension:
+  `.srt → APPLICATION_SUBRIP`, `.vtt → TEXT_VTT`, `.ssa/.ass → TEXT_SSA`. Re-prepare **preserving position and play state**.
+- **Size control:** slider/steppers `50%–300%` (default 100%) mapped to `fractionalTextSize` of the
+  `SubtitleView` / Compose-rendered cues. Also: colour (white/yellow), edge style (outline default), background
+  opacity (default 0 — pure outline on black).
+- **Delay offset:** `−`/`+` buttons in **0.1 s** steps (range ±30 s) with live readout `+0.3 s` and a Reset. Persist per video.
+  Implementation notes (spike in Milestone 3):
+  - *External text subs:* shift cue timestamps in a `SubtitleShifter` (SRT/VTT/ASS parsers) writing a cached copy in
+    `cacheDir/subs/`, then re-attach the shifted file (debounced 300 ms) preserving position.
+  - *Embedded text subs:* investigate a custom wrapper around the text output path (shift `positionUs` used for cue lookup).
+    If it proves infeasible with public Media3 APIs, document the limitation and offer "Extract & shift" instead.
+    Do not ship a delay control that silently does nothing.
+- Render cues with Media3's Compose-friendly `PresentationState`/`SubtitleView` hosted via `AndroidView`
+  **only for the subtitle layer** (acceptable exception to "no Views"); keep it above the zoom `graphicsLayer`
+  so subtitles don't scale with pinch-zoom, and lift it above the controls when they're visible.
+
+#### 5.3.3 Playback speed
+- Chip + sheet: `0.5x, 0.75x, 1.0x, 1.25x, 1.5x, 2.0x, 2.5x, 3.0x`, plus a fine-grained slider (0.05 steps, 0.5–3.0).
+- `player.setPlaybackParameters(PlaybackParameters(speed, 1f))` — pitch kept (time-stretch via Sonic).
+- Long-press the right half to temporarily go 2x (optional; setting; default off). Speed resets to default
+  on each new video unless "Remember speed" is on.
+
+#### 5.3.4 Picture-in-Picture (API 33 floor, auto-enter)
+```kotlin
+val params = PictureInPictureParams.Builder()
+    .setAspectRatio(Rational(videoW, videoH).coerceInPipRange())   // clamp 1:2.39 … 2.39:1
+    .setSourceRectHint(videoBoundsInWindow)                        // smooth transition
+    .setAutoEnterEnabled(player.isPlaying)                         // updated on play/pause
+    .setSeamlessResizeEnabled(true)
+    .setActions(listOf(prev, playPause, next))                     // RemoteActions
+    .build()
+setPictureInPictureParams(params)
+```
+- Declare `android:supportsPictureInPicture="true"` and `android:resizeableActivity="true"` and include
+  `screenSize|smallestScreenSize|screenLayout|orientation` in `configChanges` on `MainActivity`.
+- Update params on: play/pause change, video size change, layout change.
+- Also enter PiP from `onUserLeaveHint()` as a fallback and via an explicit PiP button.
+- In PiP (`onPictureInPictureModeChanged`): hide **all** Compose chrome; gestures disabled; keep the surface only.
+- Dismissing PiP with the **X** stops playback unless background play is enabled; tapping to expand restores UI
+  without re-preparing the player.
+
+#### 5.3.5 Background audio (`MediaSessionService`)
+- `PlaybackService` extends `MediaSessionService`, `foregroundServiceType="mediaPlayback"`, publishes a
+  `MediaSession` with artwork (thumbnail), title, and standard transport + custom buttons (±10 s).
+- Settings: **Background play** — *Off* (pause on stop), *Audio only*, *Audio when screen off*.
+  Default **Off**; PiP is separate.
+- When the Activity stops and background play is enabled, disable the video renderer with
+  `setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)` (saves battery/GPU) and re-enable in `onStart`.
+- Set `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_MOVIE)` with `handleAudioFocus = true` and
+  `setHandleAudioBecomingNoisy(true)`. Headset/Bluetooth buttons and notification controls must work.
+- The service stops itself (`stopSelf`) when the player is idle/ended and no controller is bound.
+  Persist progress in `onPause`, `onTaskRemoved`, and `onDestroy`.
+
+### 5.4 Playback Engine Configuration (Media3 + NextLib FFmpeg)
+
+```kotlin
+enum class DecoderMode { HARDWARE_FIRST, SOFTWARE_PREFERRED }
+
+fun buildPlayer(context: Context, mode: DecoderMode): ExoPlayer {
+    val extensionMode = when (mode) {
+        // MediaCodec first; FFmpeg ONLY when no MediaCodec decoder exists (DTS, TrueHD, often AC-3/E-AC-3)
+        DecoderMode.HARDWARE_FIRST    -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        // FFmpeg audio decoders tried BEFORE MediaCodec audio decoders
+        DecoderMode.SOFTWARE_PREFERRED -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+    }
+
+    val renderersFactory = DefaultRenderersFactory(context)
+        .setExtensionRendererMode(extensionMode)      // discovers FfmpegAudioRenderer reflectively
+        .setEnableDecoderFallback(true)               // try next decoder if init fails
+        .setMediaCodecSelector(
+            if (mode == DecoderMode.SOFTWARE_PREFERRED) softwareFirstSelector else MediaCodecSelector.DEFAULT
+        )
+
+    return ExoPlayer.Builder(context, renderersFactory)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            /* handleAudioFocus = */ true
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+        .build()
+        .apply { trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setAudioOffloadPreferences(/* disabled; FFmpeg PCM can't be offloaded */ AudioOffloadPreferences.DEFAULT).build() }
+}
+
+// Video-only: prefer software-implemented MediaCodec decoders; audio MIME types untouched.
+private val softwareFirstSelector = MediaCodecSelector { mime, secure, tunneling ->
+    val infos = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+    if (MimeTypes.isVideo(mime)) infos.sortedBy { !it.softwareOnly } else infos
+}
+```
+
+Rules:
+- **Default mode = `HARDWARE_FIRST` (`EXTENSION_RENDERER_MODE_ON`).** Hardware `MediaCodec` decodes all video;
+  FFmpeg transparently handles AC-3, E-AC-3, DTS, DTS-HD, TrueHD, FLAC, Opus, etc. when the platform lacks a decoder.
+  Zero external codec downloads, zero user prompts.
+- **Manual toggle** (Settings → Playback → *Decoder*, and in-player overflow → *Decoder: HW / SW*):
+  switching rebuilds the player (via the `SET_DECODER_MODE` session command), preserving position, selected tracks,
+  speed, and play state. Show a snackbar `Decoder: Software preferred`.
+- **Auto-fallback:** on `PlaybackException` with `ERROR_CODE_DECODER_INIT_FAILED`, `ERROR_CODE_DECODING_FAILED`, or
+  `ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES` in HW mode, offer a one-tap "Try software decoder" snackbar
+  (never silently flip the user's setting).
+- Unsupported video codec (e.g. AV1 on an old SoC) → clear error: `This device can't decode AV1 video.`
+  with audio-only playback offered where an audio track exists.
+- Audio-passthrough default off; if enabled and the sink rejects a format, Media3 falls back to PCM decode.
+- Release `ExoPlayer`, `MediaSession`, `LoudnessEnhancer` deterministically; leaks are a P0 bug.
+
+### 5.5 Persistence
+
+#### Room (`player.db`, version 1, `exportSchema = true`)
+```kotlin
+@Entity(tableName = "playback_progress", indices = [Index("lastPlayedAt")])
+data class PlaybackProgressEntity(
+    @PrimaryKey val mediaKey: String,       // "ms:<mediaStoreId>" or "uri:<sha256>:<size>:<name>"
+    val positionMs: Long,
+    val durationMs: Long,
+    val watched: Boolean,
+    val audioTrackId: String?,              // persisted selection (language+index)
+    val subtitleTrackId: String?,
+    val subtitleDelayMs: Long,
+    val lastPlayedAt: Long,
+    val firstOpenedAt: Long,
+)
+```
+- **Save cadence:** a coroutine ticker in `PlaybackService` writes progress **every 5 s while playing** and also on:
+  `pause`, `onMediaItemTransition`, `STATE_ENDED`, `onStop`, `onTaskRemoved`, and before decoder-mode rebuild.
+  Writes are single-row `@Upsert`, off the main thread, and skipped if position changed < 1 s.
+- **Watched:** `watched = positionMs >= 0.95 * durationMs` (and always on `STATE_ENDED`). When watched becomes true
+  reset `positionMs = 0` so the next play restarts, but keep `watched = true`. Manual mark watched/unwatched supported.
+- **Resume:** on open, if `5_000 < positionMs < 0.95 * duration` auto-resume (setting: *Ask / Auto / Never*; default Auto)
+  with a 2 s "Resumed from 12:34 · Start over" snackbar.
+- Don't persist for clips shorter than 10 s.
+- Add `@Dao` Flow queries joined into the library in memory (do **not** put `VideoItem` in Room — MediaStore is the
+  source of truth for files).
+- Migrations are mandatory; no `fallbackToDestructiveMigration`.
+
+#### DataStore Preferences (`settings`)
+`decoderMode`, `backgroundPlay`, `allowPassthrough`, `resumeBehavior`, `seekStepSec`, `defaultSpeed`,
+`rememberSpeed`, `rememberBrightness`, `lastBrightness`, `keepBoost`, `libraryViewMode`, `folderSort`,
+`videoSort`, `newBadgeDays`, `subtitleSize`, `subtitleColor`, `subtitleEdge`, `preferredAudioLang`,
+`preferredSubtitleLang`, `autoPip`, `unlockMode`, `seekWhileDragging`, `longPressSpeed`.
+Wrap in a typed `SettingsRepository` exposing `Flow<Settings>`; never read DataStore in Composables directly.
+
+---
+
+## 6. Package & Folder Structure
+
+```
+/ (project root)
+├── CLAUDE.md
+├── build.gradle.kts
+├── settings.gradle.kts
+├── gradle/
+│   └── libs.versions.toml
+└── app/
+    ├── build.gradle.kts
+    ├── proguard-rules.pro
+    ├── schemas/                              # Room exported schemas (commit these)
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── res/  (values/themes.xml [black window bg], mipmap, drawable, xml/)
+        │   └── kotlin/dev/blackout/player/
+        │       ├── BlackoutApp.kt            # @HiltAndroidApp
+        │       ├── MainActivity.kt           # single Activity: nav host, intent routing, PiP, brightness
+        │       ├── navigation/
+        │       │   ├── Routes.kt             # @Serializable type-safe routes
+        │       │   └── AppNavHost.kt
+        │       ├── core/
+        │       │   ├── common/               # Result, DispatcherProvider, TimeFormat, Extensions
+        │       │   ├── di/                   # Hilt modules (Database, DataStore, Dispatchers, Media)
+        │       │   └── permissions/          # MediaPermissionState, rationale helpers
+        │       ├── data/
+        │       │   ├── media/                # MediaStoreDataSource, MediaObserver, SubtitleSidecarFinder
+        │       │   ├── db/                   # PlayerDatabase, PlaybackProgressEntity, ProgressDao
+        │       │   ├── settings/             # SettingsRepository, SettingsKeys, Settings
+        │       │   └── repository/           # LibraryRepositoryImpl, ProgressRepositoryImpl
+        │       ├── domain/
+        │       │   ├── model/                # VideoItem, VideoFolder, SortOption, ResolutionTag, TrackInfo
+        │       │   ├── repository/           # interfaces
+        │       │   └── usecase/              # GetFoldersUseCase, GetVideosInFolderUseCase, SearchVideosUseCase,
+        │       │                             # SaveProgressUseCase, ComputeNewFlagUseCase …
+        │       ├── playback/
+        │       │   ├── PlaybackService.kt    # MediaSessionService + player + LoudnessEnhancer
+        │       │   ├── PlayerFactory.kt      # §5.4 renderers/decoder modes
+        │       │   ├── PlayerConnection.kt   # MediaController wrapper → Flows
+        │       │   ├── SessionCommands.kt    # custom commands
+        │       │   ├── ProgressTicker.kt     # 5 s persistence
+        │       │   ├── AudioBoostController.kt
+        │       │   ├── TrackMapper.kt        # Tracks → UI models
+        │       │   └── subtitle/             # SubtitleShifter, SubtitleCharset, SubtitleMime
+        │       ├── feature/
+        │       │   ├── library/
+        │       │   │   ├── folders/          # FoldersScreen, FoldersViewModel, FoldersContract (State/Action/Effect)
+        │       │   │   ├── videos/           # FolderVideosScreen, ViewModel, Contract
+        │       │   │   ├── search/           # SearchScreen, ViewModel, Contract
+        │       │   │   └── components/       # VideoRow, VideoGridCell, FolderRow, NewBadge, ResolutionTag, ProgressBar
+        │       │   ├── player/
+        │       │   │   ├── PlayerScreen.kt
+        │       │   │   ├── PlayerViewModel.kt
+        │       │   │   ├── PlayerContract.kt
+        │       │   │   ├── gesture/          # GestureOverlay, GestureState, GestureReducer, ZoomState, TapZones
+        │       │   │   ├── controls/         # TopBar, BottomControls, SeekBar, LockOverlay, indicators/ (brightness, volume, seek pill)
+        │       │   │   ├── sheets/           # AudioTrackSheet, SubtitleSheet, SpeedSheet, DecoderSheet
+        │       │   │   ├── surface/          # VideoSurface (PlayerSurface + aspect modes), SubtitleLayer
+        │       │   │   └── pip/              # PipController
+        │       │   ├── settings/             # SettingsScreen, ViewModel, Contract
+        │       │   └── permission/           # PermissionGateScreen
+        │       └── ui/
+        │           ├── theme/                # Color.kt, Theme.kt, Type.kt, Shape.kt  (§7)
+        │           └── components/           # BlackScaffold, BlackBottomSheet, BlackDialog, SectionHeader
+        ├── test/                             # JUnit: reducers, shifters, use cases, ViewModels (Turbine)
+        └── androidTest/                      # Room DAO, intent handling, Compose UI (gestures, lock)
+```
+
+Layering rule: `feature → domain ← data`; `playback` may depend on `domain` + `data.db`; **`domain` has no Android imports**
+(except `android.net.Uri` wrapped in a value class if needed). No cyclic package dependencies.
+
+---
+
+## 7. UI / AMOLED Rules & Minimal-Permission Policy
+
+### 7.1 Color tokens (the only allowed palette)
+
+| Token | Hex | Use |
+|---|---|---|
+| `Black` | `#000000` | Window, scaffold, screens, top/bottom bars |
+| `Surface1` | `#0D0D0D` | Cards, bottom sheets, dialogs, menus, pills, text fields |
+| `Divider` | `#1F1F1F` | Dividers, outlines, progress tracks, borders |
+| `OnBlack` | `#F2F2F2` | Primary text/icons |
+| `OnBlackMuted` | `#9A9A9A` | Secondary text |
+| `Accent` | `#3D9BFF` | Single accent (progress, selected, NEW badge, sliders) |
+| `Warn` | `#FFB020` | Volume boost >100% |
+| `Error` | `#FF5C5C` | Errors, destructive confirmation |
+
+Greys other than these are not allowed. No gradients except the 0→70% black scrim on the video overlay.
+
+### 7.2 Theme implementation (mandatory)
+
+```kotlin
+private val BlackColorScheme = darkColorScheme(
+    primary = Accent, onPrimary = Color.Black,
+    secondary = Accent, onSecondary = Color.Black,
+    background = Color.Black, onBackground = OnBlack,
+    surface = Color.Black, onSurface = OnBlack,
+    surfaceVariant = Surface1, onSurfaceVariant = OnBlackMuted,
+    surfaceTint = Color.Transparent,                 // kills elevation tint
+    surfaceBright = Surface1, surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color.Black,
+    surfaceContainer = Surface1,
+    surfaceContainerHigh = Surface1,
+    surfaceContainerHighest = Surface1,
+    outline = Divider, outlineVariant = Divider,
+    scrim = Color.Black, error = ErrorRed, onError = Color.Black,
+    inverseSurface = OnBlack, inverseOnSurface = Color.Black,
+)
+
+@Composable
+fun BlackoutTheme(content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = BlackColorScheme, typography = BlackTypography, shapes = BlackShapes, content = content)
+```
+- **Never** call `dynamicDarkColorScheme` / `dynamicLightColorScheme`. **No light theme.** No `isSystemInDarkTheme()` branching.
+- `themes.xml`: `android:windowBackground=@color/black`, `android:statusBarColor`/`navigationBarColor` transparent,
+  `windowLayoutInDisplayCutoutMode=shortEdges`, splash background black.
+- `enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT))`; system-bar icons light.
+- Every `Card`, `ModalBottomSheet`, `AlertDialog`, `DropdownMenu`, `NavigationBar`, `TopAppBar` must set
+  `containerColor` explicitly via the `ui/components` wrappers (`BlackBottomSheet`, `BlackDialog`, …) — **do not** use raw
+  Material containers in feature code. Tonal elevation = `0.dp` everywhere.
+- Use `HorizontalDivider(color = Divider, thickness = 1.dp)`.
+- Ripple: white at 12% alpha. No coloured pastel containers (`primaryContainer`, `secondaryContainer`, etc. are mapped
+  to `Surface1`/`Accent` explicitly and must not render as lavender/tan tints).
+- Video playback screen background is pure `#000000`; any scrim is black-based.
+- Typography: system sans (Roboto/Google Sans); tabular numerals (`fontFeatureSettings = "tnum"`) for all time displays.
+
+### 7.3 UX rules
+- No ads, upsells, rating nags, "what's new" popups, social/share-to-win prompts, or onboarding carousels.
+- Respect `reduceMotion` (shorten/skip animations); haptics only for gesture detents.
+- Accessibility: content descriptions on all icons, 48 dp targets, TalkBack-operable controls (gestures have button equivalents),
+  contrast ≥ 7:1 for text on black.
+- Strings in `strings.xml`; no hard-coded user-visible text. Support RTL.
+- Keep screen on while playing (`FLAG_KEEP_SCREEN_ON`), cleared when paused/in library.
+
+### 7.4 Minimal permission manifest
+
+```xml
+<uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+```
+**Explicitly forbidden** (CI greps the merged manifest): `INTERNET`, `ACCESS_NETWORK_STATE`, `READ/WRITE_EXTERNAL_STORAGE`,
+`MANAGE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_AUDIO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `WRITE_SETTINGS`,
+`WAKE_LOCK` (use `setWakeMode`/keep-screen-on), `SYSTEM_ALERT_WINDOW`, `RECORD_AUDIO`, location, contacts, and any
+`com.google.android.gms.*`/advertising-id permission. Disable backup of the progress DB's sensitive paths only if required;
+otherwise `android:allowBackup="false"` and `dataExtractionRules` excluding everything.
+After adding any dependency, run `./gradlew :app:processReleaseManifest` and confirm no permission was merged in.
+
+---
+
+## 8. Engineering Conventions
+
+- Kotlin official style, `ktlint`/`spotless` formatting; max function length ~60 lines; Composables ≤ ~120 lines (split).
+- Coroutines: inject `DispatcherProvider`; no `GlobalScope`; `viewModelScope`/service scope only.
+- Compose: hoist state; pass lambdas not ViewModels; mark UI models `@Immutable`/`@Stable`; use `key=` in lazy lists;
+  `collectAsStateWithLifecycle()` only.
+- Performance: grid/list uses `contentType`; thumbnails sized to cell; gesture overlay must not recompose the video
+  surface (read transforms inside `graphicsLayer { }` lambdas, `Modifier.drawBehind`, or `derivedStateOf`).
+- Error handling: sealed `PlayerError` → user-friendly text; never show raw exception strings; never swallow
+  `CancellationException`.
+- Logging: `Log` only in debug (`BuildConfig.DEBUG` guard). No third-party loggers.
+- Security: never trust external URIs; copy nothing out of the app sandbox; no WebViews.
+- Tests required: gesture reducer, scrub math, boost mapping, `NEW`/watched logic, subtitle shifter, resume rules,
+  Room DAO upserts, intent → `PlaybackRequest` mapping.
+
+### Build / verify commands
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:connectedDebugAndroidTest      # needs device/emulator API 33+
+./gradlew :app:lintDebug spotlessCheck
+./gradlew :app:assembleRelease                # R8 + shrink; run on-device smoke test with FFmpeg audio
+```
+
+### Rules for Claude when working in this repo
+1. Work **one milestone at a time** (§9). Don't pull features forward.
+2. Before each milestone, restate the acceptance criteria; after, run the verify commands and report results honestly.
+3. Never add a dependency, permission, or `INTERNET` access not listed here without asking.
+4. Never paste placeholder/`TODO` logic into shipped paths; if blocked, stop and say why.
+5. Keep commits small and focused (`feat(player): …`, `fix(library): …`). Update this file when a decision changes.
+6. If a Media3 API differs from this document at 1.9.0, trust the compiler/KDoc, adapt, and note it in a short
+   "Deviations" section appended at the bottom of this file.
+
+---
+
+## 9. Phased Execution Plan (4 Milestones)
+
+### Milestone 1 — Foundation & Library Browser
+**Goal:** a buildable, themed app that lists real videos from the device.
+- Project scaffold: Gradle (§3), version catalog, Hilt, KSP, manifest with minimal permissions, `BlackoutApp`, `MainActivity`.
+- `ui/theme` (strict AMOLED palette) + `ui/components` black wrappers + a Compose preview gallery.
+- Permission gate (`READ_MEDIA_VIDEO`), rationale and settings-deep-link states.
+- `MediaStoreDataSource` + `ContentObserver` flow; `VideoItem`/`VideoFolder` mapping and grouping by `BUCKET_ID`.
+- Folders screen (counts, NEW badge, sort, pull-to-refresh) and Folder-videos screen (thumbnails via Coil `coil-video`,
+  duration, resolution tag, list/grid), global search.
+- Room database skeleton + `SettingsRepository` (DataStore) with the keys in §5.5.
+- Type-safe navigation, edge-to-edge, black system bars.
+
+**Acceptance:** cold start on an API 33 and an API 35 device lists folders with accurate counts; no tinted surfaces anywhere
+(screenshot test on black: every pixel of backgrounds is `#000000` / `#0D0D0D`); merged manifest contains only the allowed
+permissions; unit tests for grouping, sort, search, resolution tag, NEW logic pass.
+
+### Milestone 2 — Playback Core, Persistence & External Intents
+**Goal:** reliable playback with resume, codecs, and file-manager launching.
+- `PlaybackService` + `MediaSession` + `PlayerConnection`; `PlayerFactory` with NextLib FFmpeg and both decoder modes (§5.4).
+- `PlayerScreen` with `PlayerSurface`, basic controls overlay (play/pause, seekbar, ±10 s, prev/next within folder queue),
+  auto-orientation by aspect ratio, keep-screen-on, cutout handling.
+- `ProgressTicker` (5 s + on pause/transition/stop/end), watched ≥ 95%, resume prompt/behaviour, `NEW` clearing.
+- Library shows resume progress bars and watched checks.
+- `ACTION_VIEW` for `content://` and `file://`, `onNewIntent`, URI → resume key, error states for unsupported formats.
+- Decoder toggle in Settings and player overflow; HW-failure → "Try software decoder" snackbar.
+- Verify the extractor support list for AVI/WMV (update §4.1 with findings).
+
+**Acceptance:** sample set plays — H.264/HEVC/VP9 MP4+MKV with AAC; MKV with **E-AC-3, DTS, DTS-HD MA, TrueHD, FLAC, Opus**
+audio is audible with no extra downloads; killing the app mid-video and reopening resumes within ±5 s; a video crossing 95% shows
+watched; opening a video from a file manager (Files by Google, Solid Explorer) plays and returns to the caller on Back;
+no leaked player after `adb shell dumpsys media.player`; release build (R8) still loads the FFmpeg renderer.
+
+### Milestone 3 — Gestures, Tracks, Subtitles & Speed
+**Goal:** the signature MX feel.
+- `GestureOverlay` single-`pointerInput` axis-locked state machine with pure, unit-tested reducer (§5.2.1).
+- Brightness, volume (+`LoudnessEnhancer` boost to 200%), horizontal scrubbing with delta pill and exact seek on release,
+  3-zone double-tap with accumulation, single-tap controls toggle, edge dead-zones.
+- Pinch-zoom/pan 1.0–4.0x, aspect-ratio cycle (Fit/Crop/Stretch/100%), touch lock with floating Unlock.
+- Audio-track sheet; subtitle sheet (embedded + external SRT/ASS/SSA/VTT, size, delay ±0.1 s, style); speed sheet 0.5–3.0x.
+- Per-video persistence of audio/subtitle choice and subtitle delay.
+- Resolve the embedded-subtitle-delay spike (§5.3.2) and document the outcome.
+
+**Acceptance:** each gesture works at 60 fps on a mid-range device with no gesture conflicts (diagonal drags lock to one axis;
+pinch cancels a one-finger gesture); boost audibly increases loudness and resets correctly; subtitle delay visibly shifts cues by
+exactly the displayed amount; TalkBack users can reach every function via buttons; locked mode swallows all touches.
+
+### Milestone 4 — PiP, Background Playback, Polish & Release Hardening
+**Goal:** multitasking, resilience, and shippable quality.
+- Auto-enter PiP (`setAutoEnterEnabled`), `onUserLeaveHint` fallback, RemoteAction buttons, source-rect hint, aspect clamp,
+  chrome hidden in PiP, correct dismiss/expand behaviour.
+- Background audio: foreground service lifecycle, notification controls, video-track disabling while backgrounded,
+  audio-focus + noisy handling, `onTaskRemoved` persistence, Bluetooth/headset buttons.
+- Settings screen complete (§5.5 keys), per-feature polish, haptics, reduced-motion, RTL, localisation scaffold.
+- Performance & battery: baseline profile, thumbnail cache tuning, Compose stability report review, StrictMode clean.
+- Release: R8 verified, 16 KB page-size alignment check for FFmpeg `.so`, per-ABI APK splits, manifest permission CI check,
+  signing config via local `keystore.properties` (never committed), instrumentation test pass, manual QA matrix
+  (API 33/34/35; phone + foldable; AV1/HEVC/10-bit samples; Bluetooth audio; 21:9 and portrait videos; large 4K MKV).
+
+**Acceptance:** swipe-home from a playing video enters PiP seamlessly on API 33–35; screen-off background audio continues with
+working notification and headset controls; zero crashes in a 30-minute monkey run; merged manifest lists exactly the four allowed
+permissions; APK (arm64) size is reported in the release notes; no network traffic observed in a packet capture.
+
+---
+
+## 10. Out of Scope (v1)
+
+Network streaming (HTTP/HLS/DASH/SMB/FTP), cloud sync, Chromecast, online subtitle search, downloads, accounts, ads/analytics/crash
+reporting, audio-only library (music player), video editing/transcoding, light theme, dynamic colour, tablets-specific multi-pane
+layouts (must still work, just not optimized), and software **video** decoding beyond what Android `MediaCodec` software
+decoders provide.
+
+---
+
+## Deviations (recorded during implementation)
+
+- **App name:** the product is named **OffPlay** (`app_name`, Gradle `rootProject.name`). The package/applicationId stays `dev.blackout.player` as specified; the doc title "Blackout Player" is the old working name.
+- **Gradle:** wrapper pinned to Gradle 8.13 (minimum for AGP 8.13).
+- **Room KSP arg:** `room.schemaLocation` (not `room.schemaDirectory`, which Room 2.8.2 ignores) exports schemas to `app/schemas/`.
+- **`VideoItem.uri` is a `String`**, not `android.net.Uri`, so `domain` has zero Android imports. It also carries `folderPath` and `lastPlayedAt` (needed for folder rows and the "Last played" sort). `VideoFolder` carries `newestDateAddedSec` for the "Date added" sort.
+- **Manifest:** AndroidX Core injects a private `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; it is removed with `tools:node="remove"` because it is unused at minSdk 33 and the merged manifest must list exactly the four allowed permissions.
+- **Hilt Compose:** `hiltViewModel` is imported from `androidx.hilt.lifecycle.viewmodel.compose` (the `navigation.compose` location is deprecated in hilt-navigation-compose 1.3.0).
+- **Milestone 1 scope (superseded):** Media3 and the FFmpeg decoder were added in Milestone 2; tapping a video now plays it. `spotlessCheck` is not configured yet (no spotless plugin is in the pinned catalog); add it with approval.
+- **License (decision, 2026-12-11): OffPlay is open source under the GNU GPL v3.0 (`GPL-3.0`, not "or later").** Both FFmpeg packages evaluated (`org.jellyfin.media3:media3-ffmpeg-decoder` and `io.github.anilbeesetti:nextlib-media3ext`) are GPL-3.0, so any distributed build must ship its full source under that license. Consequences: (1) keep `LICENSE` and the README attribution table current; (2) never add a dependency whose license conflicts with GPL-3.0 (proprietary, or GPL-2.0-only); (3) before a public release, audit transitive dependencies and the Google Play policy for GPL apps (F-Droid / GitHub releases are the usual route). Patent licensing (HEVC, DTS, Dolby) is a separate question not settled by this decision.
+- **FFmpeg decoder swap (2026-12-11): Jellyfin → NextLib.** `org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1` is audio-only and Media3's `ExperimentalFfmpegVideoRenderer` is a stub, so a device lacking a decoder for the stream could not play it (e.g. a Moto G52, whose HEVC decoders are all Main-profile only, cannot play 10-bit HEVC `test1.mkv`; MX Player bundles its own FFmpeg video decoders). `nextlib-media3ext:1.9.0-0.10.0` (built against Media3 1.9.0) adds software H.264, HEVC (incl. 10-bit), VP8/VP9 and MPEG-2 video decoders plus the audio decoders we need (AC-3, E-AC-3, DTS, MLP/TrueHD, FLAC, Opus, ...), via `NextRenderersFactory`. Hardware `MediaCodec` is still tried first. **This supersedes §4.2 and §10 ("no software video decoding").** Trial result on the Moto G52: 10-bit 1080p HEVC plays at real time, 8 dropped frames in ~35 s, ~19% of total CPU, in both debug and R8 release builds. Not yet verified with NextLib: DTS/TrueHD/E-AC-3 audio, armeabi-v7a and x86_64 builds. AV1 software decoding is not enabled in this build. Its `libavcodec` is 16 KB-aligned. The FFmpeg build also compiles in http/https/rtmp and mbedTLS; they are unused while the app has no `INTERNET` permission.
+- **Network policy relaxed (2026-12-11):** the app no longer has to be provably offline. Network features such as downloading subtitles from OpenSubtitles may be added later, as an explicit, opt-in feature, and `INTERNET` may then be added to the manifest (update §1, §3.4, §7.4 and the manifest CI check at that time). Until such a feature exists, `INTERNET` stays out. No ads, analytics or telemetry, ever.
+- **Merged permissions:** `ACCESS_NETWORK_STATE` and `WAKE_LOCK` are contributed by `media3-exoplayer` and are removed with `tools:node="remove"`; the merged manifest lists exactly the four permissions in §7.4.
