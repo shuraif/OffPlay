@@ -23,7 +23,16 @@ data class PlayerUiState(
     val audioOnlyAvailable: Boolean = false,
     /** Non-null while the "Ask" resume prompt is showing; the position to offer. */
     val resumePromptMs: Long? = null,
+    /** Which side indicator is visible and its level; `null` while no volume/brightness drag is active. */
+    val levelIndicator: LevelIndicatorState? = null,
+    /** Brightness (0..1) to apply when the screen opens, or `null` to leave the system's. */
+    val restoredBrightness: Float? = null,
+    /** True once the user dragged brightness in this session, so the final level is worth remembering. */
+    val brightnessChangedByUser: Boolean = false,
 )
+
+@Immutable
+data class LevelIndicatorState(val kind: dev.blackout.player.feature.player.gesture.LevelKind, val percent: Int)
 
 sealed interface PlayerAction {
     data object TogglePlay : PlayerAction
@@ -40,6 +49,11 @@ sealed interface PlayerAction {
     data object StartOver : PlayerAction
     data object ResumeFromPrompt : PlayerAction
     data object DeclineResumePrompt : PlayerAction
+    data class BrightnessGesture(val fraction: Float) : PlayerAction
+    data class VolumeGesture(val fraction: Float) : PlayerAction
+    data object LevelGestureEnded : PlayerAction
+    /** The window's final brightness when the player closes, so it can be remembered. */
+    data class PersistBrightness(val fraction: Float) : PlayerAction
 }
 
 sealed interface PlayerEffect {

@@ -66,6 +66,10 @@
     <string name="player_resume">Resume</string>
     <string name="player_loading">Loading video</string>
 
+    <!-- Gesture indicators -->
+    <string name="indicator_brightness">Brightness</string>
+    <string name="indicator_volume">Volume</string>
+
     <!-- Decoder -->
     <string name="decoder_title">Decoder</string>
     <string name="decoder_hardware">Hardware first</string>
