@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OffPlay</string>
+
+    <!-- Permission gate -->
+    <string name="permission_rationale">OffPlay needs access to your videos to show them. Nothing ever leaves your device.</string>
+    <string name="permission_grant">Allow access</string>
+    <string name="permission_open_settings">Open app settings</string>
+    <string name="permission_denied_settings">Video access was denied. Enable it in app settings to continue.</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_search">Search</string>
+    <string name="action_sort">Sort</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_view_list">Switch to list view</string>
+    <string name="action_view_grid">Switch to grid view</string>
+    <string name="badge_new">NEW</string>
+    <string name="cd_watched">Watched</string>
+    <string name="cd_folder">Folder</string>
+    <string name="cd_video_library">Video library</string>
+    <string name="cd_sort_ascending">Ascending</string>
+    <string name="cd_sort_descending">Descending</string>
+    <string name="meta_separator">%1$s · %2$s</string>
+
+    <plurals name="video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+
+    <!-- Empty states -->
+    <string name="empty_folders">No videos found on this device</string>
+    <string name="empty_folder_videos">This folder has no videos</string>
+    <string name="empty_search_idle">Type to search all your videos</string>
+    <string name="empty_search_no_results">No videos match your search</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search videos</string>
+
+    <!-- Sorting -->
+    <string name="sort_title">Sort by</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_date_added">Date added</string>
+    <string name="sort_video_count">Video count</string>
+    <string name="sort_total_size">Total size</string>
+    <string name="sort_date">Date</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_resolution">Resolution</string>
+    <string name="sort_last_played">Last played</string>
+
+    <!-- Player -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next video</string>
+    <string name="player_previous">Previous video</string>
+    <string name="player_rewind">Rewind %d seconds</string>
+    <string name="player_forward">Forward %d seconds</string>
+    <string name="player_seek_bar">Seek bar</string>
+    <string name="player_more">More options</string>
+    <string name="player_replay">Replay</string>
+    <string name="player_resumed">Resumed from %s</string>
+    <string name="player_start_over">Start over</string>
+    <string name="player_resume_prompt_title">Resume playback?</string>
+    <string name="player_resume_prompt_text">Continue from %s or start from the beginning.</string>
+    <string name="player_resume">Resume</string>
+    <string name="player_loading">Loading video</string>
+
+    <!-- Decoder -->
+    <string name="decoder_title">Decoder</string>
+    <string name="decoder_hardware">Hardware first</string>
+    <string name="decoder_hardware_desc">Hardware video decoding. Software audio only when the device has no decoder.</string>
+    <string name="decoder_software">Software preferred</string>
+    <string name="decoder_software_desc">Prefers software decoders. Slower, but can play files that hardware rejects.</string>
+    <string name="decoder_snackbar">Decoder: %s</string>
+    <string name="decoder_try_software">Try software decoder</string>
+
+    <!-- Errors -->
+    <string name="error_decoder_codec">This device can\'t decode %s video.</string>
+    <string name="error_decoder_generic">This device can\'t decode this video.</string>
+    <string name="error_unsupported">Format not supported</string>
+    <string name="error_unreadable">This file can\'t be opened. OffPlay may not have access to it.</string>
+    <string name="error_generic">Playback failed.</string>
+    <string name="error_play_audio_only">Play audio only</string>
+    <string name="error_grant_access">Grant access</string>
+    <string name="error_retry">Try again</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_decoder">Decoder</string>
+    <string name="settings_resume">Resume playback</string>
+    <string name="resume_ask">Ask</string>
+    <string name="resume_auto">Automatic</string>
+    <string name="resume_never">Never</string>
+    <string name="settings_library">Library</string>
+    <string name="settings_new_badge">NEW badge window</string>
+    <string name="settings_new_badge_days">%d days</string>
+    <string name="settings_new_badge_day">%d day</string>
+    <string name="action_settings">Settings</string>
+</resources>
