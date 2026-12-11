@@ -17,7 +17,14 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState> = settings.settings
-        .map { SettingsUiState(it.decoderMode, it.resumeBehavior, it.newBadgeDays) }
+        .map {
+            SettingsUiState(
+                decoderMode = it.decoderMode,
+                resumeBehavior = it.resumeBehavior,
+                newBadgeDays = it.newBadgeDays,
+                seekWhileDragging = it.seekWhileDragging,
+            )
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun onAction(action: SettingsAction) {
@@ -26,6 +33,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetDecoder -> settings.setDecoderMode(action.mode)
                 is SettingsAction.SetResume -> settings.setResumeBehavior(action.behavior)
                 is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
+                is SettingsAction.SetSeekWhileDragging -> settings.setSeekWhileDragging(action.enabled)
             }
         }
     }

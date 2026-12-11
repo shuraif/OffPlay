@@ -56,6 +56,7 @@ import dev.blackout.player.feature.player.gesture.GestureEffect
 import dev.blackout.player.feature.player.gesture.GestureOverlay
 import dev.blackout.player.feature.player.gesture.LevelIndicator
 import dev.blackout.player.feature.player.gesture.LevelKind
+import dev.blackout.player.feature.player.gesture.SeekPreview
 import dev.blackout.player.playback.SystemVolume
 import dev.blackout.player.feature.player.sheets.DecoderSheet
 import dev.blackout.player.ui.components.BlackDialog
@@ -153,6 +154,8 @@ fun PlayerScreen(
             enabled = state.error == null && state.resumePromptMs == null && !showDecoderSheet,
             readBrightness = { brightness?.current() ?: 0.5f },
             readVolume = { volume?.currentFraction() ?: 0.5f },
+            readPosition = { player?.currentPosition ?: 0L },
+            readDuration = { player?.duration?.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L },
             onEffect = { effect ->
                 when (effect) {
                     GestureEffect.Tap -> onAction(PlayerAction.ToggleControls)
@@ -166,6 +169,9 @@ fun PlayerScreen(
                         onAction(PlayerAction.VolumeGesture(reached / 100f))
                     }
                     GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
+                    is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
+                    is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
+                    GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
                 }
             },
         )
@@ -197,6 +203,15 @@ fun PlayerScreen(
                 kind = indicator.kind,
                 percent = indicator.percent,
                 modifier = Modifier.align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd),
+            )
+        }
+
+        state.scrub?.let { scrub ->
+            SeekPreview(
+                visible = true,
+                targetMs = scrub.targetMs,
+                deltaMs = scrub.deltaMs,
+                modifier = Modifier.align(Alignment.TopCenter),
             )
         }
 

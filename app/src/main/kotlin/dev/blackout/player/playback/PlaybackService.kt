@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.util.EventLogger
 import android.content.pm.ApplicationInfo
 import androidx.media3.session.MediaSession
@@ -94,10 +95,12 @@ class PlaybackService : MediaSessionService() {
         val speed = old.playbackParameters
         val tracks = old.trackSelectionParameters
         val repeat = old.repeatMode
+        val seekParameters = old.seekParameters
 
         val replacement = PlayerFactory.build(this, mode).also(::attachDebugLogger)
         replacement.trackSelectionParameters = tracks
         replacement.repeatMode = repeat
+        replacement.setSeekParameters(seekParameters)
         if (items.isNotEmpty()) {
             replacement.setMediaItems(items, index, position)
             replacement.playbackParameters = speed
@@ -132,6 +135,7 @@ class PlaybackService : MediaSessionService() {
             if (!trusted) return MediaSession.ConnectionResult.reject()
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommands.SET_DECODER_MODE)
+                .add(SessionCommands.SET_SEEK_MODE)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -150,6 +154,20 @@ class PlaybackService : MediaSessionService() {
                 val mode = SessionCommands.readDecoderMode(args)
                     ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                 rebuildPlayer(mode)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == SessionCommands.SET_SEEK_MODE.customAction &&
+                controller.packageName == packageName
+            ) {
+                val mode = SessionCommands.readSeekMode(args)
+                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                (session.player as? ExoPlayer)?.setSeekParameters(
+                    when (mode) {
+                        SeekMode.DEFAULT -> SeekParameters.DEFAULT
+                        SeekMode.CLOSEST_SYNC -> SeekParameters.CLOSEST_SYNC
+                        SeekMode.EXACT -> SeekParameters.EXACT
+                    },
+                )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))

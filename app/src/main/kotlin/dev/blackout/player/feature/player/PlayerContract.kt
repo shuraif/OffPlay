@@ -25,11 +25,16 @@ data class PlayerUiState(
     val resumePromptMs: Long? = null,
     /** Which side indicator is visible and its level; `null` while no volume/brightness drag is active. */
     val levelIndicator: LevelIndicatorState? = null,
+    /** Non-null while a horizontal scrub is in flight; the target time and its offset from where it began. */
+    val scrub: ScrubState? = null,
     /** Brightness (0..1) to apply when the screen opens, or `null` to leave the system's. */
     val restoredBrightness: Float? = null,
     /** True once the user dragged brightness in this session, so the final level is worth remembering. */
     val brightnessChangedByUser: Boolean = false,
 )
+
+@Immutable
+data class ScrubState(val targetMs: Long, val deltaMs: Long)
 
 @Immutable
 data class LevelIndicatorState(val kind: dev.blackout.player.feature.player.gesture.LevelKind, val percent: Int)
@@ -52,6 +57,9 @@ sealed interface PlayerAction {
     data class BrightnessGesture(val fraction: Float) : PlayerAction
     data class VolumeGesture(val fraction: Float) : PlayerAction
     data object LevelGestureEnded : PlayerAction
+    data class ScrubChanged(val targetMs: Long, val deltaMs: Long) : PlayerAction
+    data class ScrubCommit(val targetMs: Long) : PlayerAction
+    data object ScrubCancelled : PlayerAction
     /** The window's final brightness when the player closes, so it can be remembered. */
     data class PersistBrightness(val fraction: Float) : PlayerAction
 }
