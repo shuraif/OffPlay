@@ -1,0 +1,41 @@
+# OffPlay
+
+An offline-first, ad-free, true-black video player for Android, in the spirit of classic MX Player.
+
+- No `INTERNET` permission, no ads, no analytics, no telemetry.
+- Plays local files only: MKV, MP4, WebM, TS and more, with DTS, TrueHD and E-AC-3 audio, and software decoding of H.264/HEVC (including 10-bit) via FFmpeg when the device can't.
+- AMOLED black interface.
+
+## Status
+
+Milestone 1 (library browser) and most of Milestone 2 (playback, resume, external `ACTION_VIEW`, decoder toggle) are implemented. Gestures, subtitles, PiP and background play are not started.
+See [CLAUDE.md](CLAUDE.md) for the architecture, conventions and roadmap.
+
+## Build
+
+Requirements: JDK 17, Android SDK 36.
+
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+```
+
+## License
+
+OffPlay is free software, released under the **GNU General Public License v3.0** (`GPL-3.0`). See [LICENSE](LICENSE).
+
+Why GPL: the FFmpeg decoders come from [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`), which is GPL-3.0. Distributing OffPlay
+therefore requires distributing its complete source under the same license. Anyone who receives a build of OffPlay is
+entitled to this source.
+
+### Third-party software
+
+| Component | License |
+|---|---|
+| AndroidX (Compose, Navigation, Room, DataStore, Lifecycle, Media3) | Apache-2.0 |
+| [NextLib](https://github.com/anilbeesetti/nextlib) `nextlib-media3ext` (bundles FFmpeg) | GPL-3.0 |
+| Hilt / Dagger | Apache-2.0 |
+| Coil | Apache-2.0 |
+| kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
+
+This table lists direct dependencies only. A full audit of transitive dependencies is still to do before a public release.
