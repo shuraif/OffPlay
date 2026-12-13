@@ -1,6 +1,7 @@
 package dev.blackout.player.feature.library.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,23 +26,28 @@ import dev.blackout.player.domain.model.VideoItem
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoRow(
     video: VideoItem,
     isNew: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    /** `null` outside selection mode; otherwise whether this item is selected. */
+    selected: Boolean? = null,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.action_select))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VideoThumbnailFrame(
             video = video,
             isNew = isNew,
+            selected = selected,
             modifier = Modifier.width(140.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
         )
         Spacer(Modifier.width(12.dp))

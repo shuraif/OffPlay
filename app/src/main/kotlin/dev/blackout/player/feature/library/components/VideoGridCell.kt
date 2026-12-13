@@ -1,6 +1,7 @@
 package dev.blackout.player.feature.library.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +22,27 @@ import dev.blackout.player.domain.model.VideoItem
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoGridCell(
     video: VideoItem,
     isNew: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    /** `null` outside selection mode; otherwise whether this item is selected. */
+    selected: Boolean? = null,
 ) {
-    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(8.dp)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.action_select))
+            .padding(8.dp),
+    ) {
         VideoThumbnailFrame(
             video = video,
             isNew = isNew,
+            selected = selected,
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
         )
         Text(

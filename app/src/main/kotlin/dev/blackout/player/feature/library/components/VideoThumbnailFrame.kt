@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ fun VideoThumbnailFrame(
     video: VideoItem,
     isNew: Boolean,
     modifier: Modifier = Modifier,
+    selected: Boolean? = null,
 ) {
     val context = LocalContext.current
     val model = remember(video.uri) {
@@ -85,6 +87,17 @@ fun VideoThumbnailFrame(
             ResumeProgressBar(
                 fraction = video.progressFraction,
                 modifier = Modifier.align(Alignment.BottomStart),
+            )
+        }
+
+        // While selecting: a black veil plus a check (selected) or an empty ring (not selected).
+        if (selected != null) {
+            if (selected) Box(Modifier.fillMaxSize().background(Black.copy(alpha = 0.45f)))
+            Icon(
+                imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                contentDescription = stringResource(if (selected) R.string.cd_selected else R.string.cd_not_selected),
+                tint = if (selected) Accent else OnBlack,
+                modifier = Modifier.align(Alignment.Center).size(32.dp),
             )
         }
     }

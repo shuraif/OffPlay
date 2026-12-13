@@ -21,11 +21,17 @@ fun VideoCollection(
     onVideoClick: (VideoItem) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onVideoLongClick: ((VideoItem) -> Unit)? = null,
+    /** Selected ids while selecting, or `null` when not in selection mode. */
+    selectedIds: Set<Long>? = null,
 ) {
     when (viewMode) {
         LibraryViewMode.LIST -> LazyColumn(modifier, contentPadding = contentPadding) {
             items(videos, key = { it.id }, contentType = { "video" }) { video ->
-                VideoRow(video, isNew = video.id in newIds, onClick = { onVideoClick(video) })
+                VideoRow(
+                    video, isNew = video.id in newIds, onClick = { onVideoClick(video) },
+                    onLongClick = onVideoLongClick?.let { { it(video) } }, selected = selectedIds?.let { video.id in it },
+                )
             }
         }
         LibraryViewMode.GRID -> LazyVerticalGrid(
@@ -34,7 +40,10 @@ fun VideoCollection(
             contentPadding = contentPadding,
         ) {
             gridItems(videos, key = { it.id }, contentType = { "video" }) { video ->
-                VideoGridCell(video, isNew = video.id in newIds, onClick = { onVideoClick(video) })
+                VideoGridCell(
+                    video, isNew = video.id in newIds, onClick = { onVideoClick(video) },
+                    onLongClick = onVideoLongClick?.let { { it(video) } }, selected = selectedIds?.let { video.id in it },
+                )
             }
         }
     }
