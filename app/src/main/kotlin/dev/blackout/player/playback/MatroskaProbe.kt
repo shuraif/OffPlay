@@ -1,5 +1,7 @@
 package dev.blackout.player.playback
 
+import dev.blackout.player.domain.model.PartialFile
+
 /**
  * Reads the start of a Matroska (MKV/WebM) file and tells whether it is truncated: its Segment declares more bytes
  * than the file holds. A truncated file still plays from the start, but Media3 normally jumps to the end to read the
@@ -13,12 +15,15 @@ object MatroskaProbe {
     private const val EBML_MAGIC = 0x1A45DFA3L
     private const val SEGMENT_ID = 0x18538067L
 
-    /** True only for a Matroska file whose Segment ends after [fileSize]. Anything unparsable is "not truncated". */
-    fun isTruncated(head: ByteArray, fileSize: Long): Boolean {
-        if (fileSize <= 0) return false
-        val segmentEnd = segmentEnd(head) ?: return false
-        return segmentEnd > fileSize
+    /** The file's real and declared sizes when it is a Matroska file whose Segment ends after [fileSize], else `null`. */
+    fun partialFile(head: ByteArray, fileSize: Long): PartialFile? {
+        if (fileSize <= 0) return null
+        val segmentEnd = segmentEnd(head) ?: return null
+        return if (segmentEnd > fileSize) PartialFile(actualBytes = fileSize, expectedBytes = segmentEnd) else null
     }
+
+    /** True only for a Matroska file whose Segment ends after [fileSize]. Anything unparsable is "not truncated". */
+    fun isTruncated(head: ByteArray, fileSize: Long): Boolean = partialFile(head, fileSize) != null
 
     /** Byte offset where the Segment ends, or `null` when [head] is not Matroska or the size is unknown. */
     fun segmentEnd(head: ByteArray): Long? {

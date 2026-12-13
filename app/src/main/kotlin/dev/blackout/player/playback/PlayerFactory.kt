@@ -30,7 +30,7 @@ object PlayerFactory {
             )
 
         // A truncated MKV would fail outright; play what exists instead (see TruncationAwareExtractorsFactory).
-        val mediaSourceFactory = DefaultMediaSourceFactory(context, TruncationAwareExtractorsFactory(context.contentResolver))
+        val mediaSourceFactory = DefaultMediaSourceFactory(context, TruncationAwareExtractorsFactory(PartialFileProbe(context.contentResolver)))
 
         return ExoPlayer.Builder(context, renderersFactory, mediaSourceFactory)
             .setAudioAttributes(

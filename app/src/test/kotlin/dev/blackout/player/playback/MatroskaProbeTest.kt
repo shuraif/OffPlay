@@ -52,3 +52,27 @@ class MatroskaProbeTest {
         assertFalse(MatroskaProbe.isTruncated(bouma.copyOf(20), 5L))
     }
 }
+
+class PartialFileSizesTest {
+    private val bouma = ByteArray(64).also { b ->
+        "1a45dfa3a34286810142f7810142f2810442f381084282886d6174726f736b6142878104428581021853806701000000a2583e7f114d9b74cf4dbb8c53ab8415"
+            .chunked(2).forEachIndexed { i, h -> b[i] = h.toInt(16).toByte() }
+    }
+
+    @Test fun `reports real and declared sizes of the cut file`() {
+        val p = MatroskaProbe.partialFile(bouma, 2_147_479_552L)!!
+        assertEquals(2_147_479_552L, p.actualBytes)
+        assertEquals(2_723_692_211L, p.expectedBytes)
+        assertEquals(576_212_659L, p.missingBytes)
+        assertEquals(78, p.percentSaved)
+    }
+
+    @Test fun `complete file has no partial info`() = assertNull(MatroskaProbe.partialFile(bouma, 2_723_692_211L))
+
+    @Test fun `percent never reaches 100 while bytes are missing`() {
+        assertEquals(99, dev.blackout.player.domain.model.PartialFile(2_723_692_210L, 2_723_692_211L).percentSaved)
+        assertEquals(0, dev.blackout.player.domain.model.PartialFile(0L, 100L).percentSaved)
+        assertEquals(0, dev.blackout.player.domain.model.PartialFile(5L, 0L).percentSaved)
+        assertEquals(50, dev.blackout.player.domain.model.PartialFile(50L, 100L).percentSaved)
+    }
+}

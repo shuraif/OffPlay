@@ -215,4 +215,9 @@
         <item quantity="one">Marked 1 video as unwatched</item>
         <item quantity="other">Marked %d videos as unwatched</item>
     </plurals>
+
+    <!-- Partial / corrupted file -->
+    <string name="partial_title">File is incomplete</string>
+    <string name="partial_message">This file is partial or corrupted: only %1$d%% of it was saved (%2$s of %3$s). It will play from the start but stop early, and seeking may not work.</string>
+    <string name="partial_play_anyway">Play anyway</string>
 </resources>
