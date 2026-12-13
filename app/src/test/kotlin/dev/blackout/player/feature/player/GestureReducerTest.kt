@@ -41,14 +41,15 @@ class GestureReducerTest {
     @Test fun `lifting before the slop is a tap`() {
         val t = step(pendingAt(1000f), GestureEvent.AllUp)
         assertEquals(GestureState.Idle, t.state)
-        assertEquals(GestureEffect.Tap, t.effect)
+        assertEquals(GestureEffect.Tap(Point(1000f, 500f)), t.effect)
     }
 
     @Test fun `movement inside the slop stays pending and then still taps`() {
         var s = pendingAt(1000f)
         s = step(s, GestureEvent.Move(Point(1008f, 495f))).state
         assertTrue(s is GestureState.Pending)
-        assertEquals(GestureEffect.Tap, step(s, GestureEvent.AllUp).effect)
+        // The tap is reported where the finger went down, not where it drifted to.
+        assertEquals(GestureEffect.Tap(Point(1000f, 500f)), step(s, GestureEvent.AllUp).effect)
     }
 
     // ---- axis lock ----
@@ -140,19 +141,67 @@ class GestureReducerTest {
         assertNull(t.effect)
     }
 
-    @Test fun `second finger cancels a drag and ends the indicator`() {
+    @Test fun `second finger ends a level drag and starts a pinch`() {
         val locked = step(pendingAt(400f), GestureEvent.Move(Point(400f, 300f))).state
         val t = step(locked, GestureEvent.SecondPointerDown)
-        assertEquals(GestureState.Cancelled, t.state)
-        assertEquals(GestureEffect.LevelGestureEnded, t.effect)
-        assertNull(step(t.state, GestureEvent.Move(Point(400f, 100f))).effect)
+        assertEquals(GestureState.Zoom, t.state)
+        assertEquals(listOf(GestureEffect.LevelGestureEnded, GestureEffect.ZoomStarted), t.effects)
+        assertNull(step(t.state, GestureEvent.Move(Point(400f, 100f))).effect) // pinch maths lives in the overlay
+        assertEquals(GestureEffect.ZoomEnded, step(t.state, GestureEvent.AllUp).effect)
     }
 
-    @Test fun `second finger while pending cancels without a tap`() {
+    @Test fun `second finger while pending starts a pinch without a tap`() {
         val t = step(pendingAt(400f), GestureEvent.SecondPointerDown)
+        assertEquals(GestureState.Zoom, t.state)
+        assertEquals(listOf(GestureEffect.ZoomStarted), t.effects)
+        assertEquals(GestureEffect.ZoomEnded, step(t.state, GestureEvent.AllUp).effect) // never a tap
+    }
+
+    @Test fun `pinch stays locked until all fingers lift`() {
+        var s = step(pendingAt(400f), GestureEvent.SecondPointerDown).state
+        s = step(s, GestureEvent.SecondPointerDown).state
+        s = step(s, GestureEvent.Move(Point(1500f, 500f))).state
+        assertEquals(GestureState.Zoom, s)
+    }
+
+    @Test fun `a dead zone touch never becomes a pinch`() {
+        val s = step(GestureState.Idle, down(500f, 5f, deadZone = true)).state
+        val t = step(s, GestureEvent.SecondPointerDown)
         assertEquals(GestureState.Cancelled, t.state)
-        assertNull(t.effect)
-        assertNull(step(t.state, GestureEvent.AllUp).effect) // no tap afterwards
+        assertTrue(t.effects.isEmpty())
+    }
+
+    // ---- zoomed: one finger pans ----
+
+    @Test fun `when zoomed a one finger drag pans instead of seeking`() {
+        val s = step(GestureState.Idle, GestureEvent.Down(Point(400f, 500f), false, 0.5f, 0.5f, 0L, 60_000L, zoomed = true)).state
+        val t = step(s, GestureEvent.Move(Point(500f, 520f)))
+        assertTrue(t.state is GestureState.Pan)
+        assertEquals(GestureEffect.Panned(100f, 20f), t.effect)
+        val next = step(t.state, GestureEvent.Move(Point(530f, 510f)))
+        assertEquals(GestureEffect.Panned(30f, -10f), next.effect) // deltas are incremental
+        assertNull(step(next.state, GestureEvent.AllUp).effect)
+    }
+
+    @Test fun `when zoomed a tap is still a tap`() {
+        val s = step(GestureState.Idle, GestureEvent.Down(Point(400f, 500f), false, 0.5f, 0.5f, zoomed = true)).state
+        assertEquals(GestureEffect.Tap(Point(400f, 500f)), step(s, GestureEvent.AllUp).effect)
+    }
+
+    // ---- volume boost range ----
+
+    @Test fun `volume can reach 200 percent when boost is available`() {
+        val boosted = config.copy(volumeMax = 2f)
+        val s = GestureReducer.reduce(GestureState.Idle, down(1600f, 900f, volume = 1f), boosted).state
+        val locked = GestureReducer.reduce(s, GestureEvent.Move(Point(1600f, 850f)), boosted).state
+        val t = GestureReducer.reduce(locked, GestureEvent.Move(Point(1600f, -2000f)), boosted)
+        assertEquals(2f, (t.effect as GestureEffect.VolumeChanged).value, 0f)
+    }
+
+    @Test fun `without boost volume stops at 100 percent`() {
+        val s = step(GestureState.Idle, down(1600f, 900f, volume = 1f)).state
+        val locked = step(s, GestureEvent.Move(Point(1600f, 850f))).state
+        assertEquals(1f, (step(locked, GestureEvent.Move(Point(1600f, -2000f))).effect as GestureEffect.VolumeChanged).value, 0f)
     }
 
     @Test fun `a new down while a gesture is active is ignored`() {

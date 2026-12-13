@@ -95,9 +95,9 @@ class SeekGestureTest {
     @Test fun `second finger cancels the scrub without seeking`() {
         val s = step(pending(), GestureEvent.Move(Point(1400f, 500f))).state
         val t = step(s, GestureEvent.SecondPointerDown)
-        assertEquals(GestureState.Cancelled, t.state)
-        assertEquals(GestureEffect.SeekCancelled, t.effect)
-        assertNull(step(t.state, GestureEvent.AllUp).effect) // no commit afterwards
+        assertEquals(GestureState.Zoom, t.state)
+        assertEquals(listOf(GestureEffect.SeekCancelled, GestureEffect.ZoomStarted), t.effects)
+        assertEquals(GestureEffect.ZoomEnded, step(t.state, GestureEvent.AllUp).effect) // no commit afterwards
     }
 
     @Test fun `axis stays locked once scrubbing even if the finger goes vertical`() {
