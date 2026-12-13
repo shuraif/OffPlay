@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
@@ -40,6 +41,19 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var ticker: ProgressTicker? = null
     private var decoderMode = DecoderMode.HARDWARE_FIRST
+    private val boost = AudioBoostController()
+    @Volatile private var keepBoost = false
+
+    /** Boost resets to 0 when playback ends or the player empties, unless "Keep boost" is on (§5.2.3). */
+    private val resetBoost = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && !keepBoost) boost.setGain(0)
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (timeline.isEmpty && !keepBoost) boost.setGain(0)
+        }
+    }
 
     private val stopWhenEmpty = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -56,6 +70,10 @@ class PlaybackService : MediaSessionService() {
         val player = PlayerFactory.build(this, decoderMode, prefs.preferredAudioLang).also(::attachDebugLogger)
         ticker = ProgressTicker(progressRepository, serviceScope, writeScope).also { it.attach(player) }
         player.addListener(stopWhenEmpty)
+        player.addListener(resetBoost)
+        boost.attach(player)
+        keepBoost = prefs.keepBoost
+        serviceScope.launch { settings.settings.collect { keepBoost = it.keepBoost } }
         session = MediaSession.Builder(this, player).setCallback(SessionCallback()).build()
     }
 
@@ -71,8 +89,10 @@ class PlaybackService : MediaSessionService() {
         ticker?.flush()
         ticker?.detach()
         ticker = null
+        boost.detach()
         session?.run {
             player.removeListener(stopWhenEmpty)
+            player.removeListener(resetBoost)
             player.release()
             release()
         }
@@ -110,8 +130,11 @@ class PlaybackService : MediaSessionService() {
 
         ticker?.detach()
         old.removeListener(stopWhenEmpty)
+        old.removeListener(resetBoost)
         current.player = replacement
         replacement.addListener(stopWhenEmpty)
+        replacement.addListener(resetBoost)
+        boost.attach(replacement)
         ticker?.attach(replacement)
         old.release()
         decoderMode = mode
@@ -136,6 +159,7 @@ class PlaybackService : MediaSessionService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommands.SET_DECODER_MODE)
                 .add(SessionCommands.SET_SEEK_MODE)
+                .add(SessionCommands.SET_AUDIO_BOOST)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -170,6 +194,16 @@ class PlaybackService : MediaSessionService() {
                 )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
+            if (customCommand.customAction == SessionCommands.SET_AUDIO_BOOST.customAction &&
+                controller.packageName == packageName
+            ) {
+                val gain = SessionCommands.readGainMb(args)
+                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                val ok = boost.setGain(gain)
+                return Futures.immediateFuture(
+                    SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_NOT_SUPPORTED),
+                )
+            }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
         }
 
@@ -182,7 +216,12 @@ class PlaybackService : MediaSessionService() {
             val resolved = mediaItems.mapNotNull { item ->
                 val uri: Uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri ?: return@mapNotNull null
                 if (uri.scheme?.lowercase() !in ALLOWED_SCHEMES) return@mapNotNull null
-                item.buildUpon().setUri(uri).build()
+                // Subtitle files are attached by the UI; only accept readable schemes, like the media URI itself.
+                val subtitles = (
+                    item.localConfiguration?.subtitleConfigurations?.takeIf { it.isNotEmpty() }
+                        ?: SubtitleExtras.read(item.requestMetadata.extras)
+                    ).filter { it.uri.scheme?.lowercase() in ALLOWED_SCHEMES }
+                item.buildUpon().setUri(uri).setSubtitleConfigurations(subtitles).build()
             }
             return Futures.immediateFuture(ImmutableList.copyOf(resolved))
         }

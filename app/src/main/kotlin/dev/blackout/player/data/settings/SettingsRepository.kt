@@ -41,6 +41,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setSubtitleSize(value: Float) = edit { it[SettingsKeys.subtitleSize] = value }
     suspend fun setSubtitleColor(value: SubtitleColor) = edit { it[SettingsKeys.subtitleColor] = value.name }
     suspend fun setSubtitleEdge(value: SubtitleEdge) = edit { it[SettingsKeys.subtitleEdge] = value.name }
+    suspend fun setSubtitleBackground(value: Float) = edit { it[SettingsKeys.subtitleBackground] = value.coerceIn(0f, 1f) }
     suspend fun setAutoPip(value: Boolean) = edit { it[SettingsKeys.autoPip] = value }
     suspend fun setUnlockMode(value: UnlockMode) = edit { it[SettingsKeys.unlockMode] = value.name }
     suspend fun setSeekWhileDragging(value: Boolean) = edit { it[SettingsKeys.seekWhileDragging] = value }
@@ -85,6 +86,7 @@ internal fun Preferences.toSettings(): Settings {
         subtitleSize = this[SettingsKeys.subtitleSize] ?: d.subtitleSize,
         subtitleColor = enum(SettingsKeys.subtitleColor, d.subtitleColor),
         subtitleEdge = enum(SettingsKeys.subtitleEdge, d.subtitleEdge),
+        subtitleBackground = this[SettingsKeys.subtitleBackground] ?: d.subtitleBackground,
         preferredAudioLang = this[SettingsKeys.preferredAudioLang],
         preferredSubtitleLang = this[SettingsKeys.preferredSubtitleLang],
         autoPip = this[SettingsKeys.autoPip] ?: d.autoPip,

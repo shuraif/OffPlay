@@ -31,6 +31,8 @@ data class Settings(
     val subtitleSize: Float = 1.0f,
     val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
     val subtitleEdge: SubtitleEdge = SubtitleEdge.OUTLINE,
+    /** Subtitle background opacity 0..1 (default 0: pure outline on black). Not in the §5.5 key list; added with the style sheet. */
+    val subtitleBackground: Float = 0f,
     val preferredAudioLang: String? = null,
     val preferredSubtitleLang: String? = null,
     val autoPip: Boolean = true,

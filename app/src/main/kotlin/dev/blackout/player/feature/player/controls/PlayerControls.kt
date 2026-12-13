@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -26,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,7 +51,9 @@ import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.feature.player.PlayerAction
+import dev.blackout.player.feature.player.PlayerSheet
 import dev.blackout.player.feature.player.PlayerUiState
+import dev.blackout.player.feature.player.sheets.formatSpeed
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -65,11 +74,39 @@ fun PlayerControls(
         Scrim(top = true, Modifier.align(Alignment.TopCenter))
         Scrim(top = false, Modifier.align(Alignment.BottomCenter))
 
-        TopBar(state.title, onBack, onOpenMenu, Modifier.align(Alignment.TopCenter))
+        TopBar(state.title, onBack, onOpenMenu, onAction, Modifier.align(Alignment.TopCenter))
 
         Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 16.dp)) {
             SeekBar(state, onAction)
             Transport(state, onAction)
+            ActionRow(state, onAction)
+        }
+    }
+}
+
+/** Lock, aspect, rotate, speed chip, tracks (§5.2.8). PiP arrives with Milestone 4. */
+@Composable
+private fun ActionRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onAction(PlayerAction.Lock) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.Lock, stringResource(R.string.player_lock), tint = OnBlack)
+        }
+        val aspectLabel = stringResource(state.aspectMode.labelRes)
+        IconButton(onClick = { onAction(PlayerAction.CycleAspect) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.AspectRatio, stringResource(R.string.player_aspect, aspectLabel), tint = OnBlack)
+        }
+        IconButton(onClick = { onAction(PlayerAction.ToggleRotation) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.ScreenRotation, stringResource(R.string.player_rotate), tint = OnBlack)
+        }
+        val speedDescription = stringResource(R.string.player_speed) + " " + stringResource(R.string.speed_value, formatSpeed(state.speed))
+        TextButton(
+            onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SPEED)) },
+            modifier = Modifier.heightIn(min = ControlSize).semantics { contentDescription = speedDescription },
+        ) {
+            Text(stringResource(R.string.speed_value, formatSpeed(state.speed)), color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+        }
+        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.Audiotrack, stringResource(R.string.player_tracks), tint = OnBlack)
         }
     }
 }
@@ -87,7 +124,7 @@ private fun Scrim(top: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, modifier: Modifier) {
+private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, onAction: (PlayerAction) -> Unit, modifier: Modifier) {
     Row(
         modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -103,6 +140,12 @@ private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, mo
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )
+        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.Audiotrack, stringResource(R.string.audio_title), tint = OnBlack)
+        }
+        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SUBTITLES)) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.Subtitles, stringResource(R.string.subtitles_title), tint = OnBlack)
+        }
         IconButton(onClick = onOpenMenu, Modifier.size(ControlSize)) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
         }
