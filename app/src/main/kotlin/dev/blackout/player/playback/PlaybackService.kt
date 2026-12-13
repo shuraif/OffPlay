@@ -1,6 +1,8 @@
 package dev.blackout.player.playback
 
+import android.app.PendingIntent
 import android.content.Intent
+import dev.blackout.player.MainActivity
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -74,13 +76,24 @@ class PlaybackService : MediaSessionService() {
         boost.attach(player)
         keepBoost = prefs.keepBoost
         serviceScope.launch { settings.settings.collect { keepBoost = it.keepBoost } }
-        session = MediaSession.Builder(this, player).setCallback(SessionCallback()).build()
+        session = MediaSession.Builder(this, player)
+            .setCallback(SessionCallback())
+            .setSessionActivity(openAppIntent()) // tapping the media notification returns to the player
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /** Brings the existing task (with the player screen) to the front; MainActivity is `singleTask`. */
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Background play is off by default: persist, then stop. (Background modes arrive in Milestone 4.)
+        // Swiping OffPlay away from Recents ends playback, background audio included: persist, then stop.
         ticker?.flush()
         pauseAllPlayersAndStopSelf()
     }

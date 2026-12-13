@@ -143,6 +143,13 @@ sealed interface PlayerAction {
     data class VolumeKey(val up: Boolean) : PlayerAction
     /** The user read the partial-file warning and chose to play anyway. */
     data object PlayPartialAnyway : PlayerAction
+    /** More menu → "Play as audio": keep the sound playing and leave the app (§5.3.5). */
+    data object PlayAsAudio : PlayerAction
+    /** The activity stopped; [screenOff] tells a screen turning off apart from leaving the app. */
+    data class AppBackgrounded(val screenOff: Boolean) : PlayerAction
+    data object AppForegrounded : PlayerAction
+    /** The top bar's More menu is open, so the controls must not auto-hide under it. */
+    data class MenuOpen(val open: Boolean) : PlayerAction
 }
 
 sealed interface PlayerEffect {
@@ -152,4 +159,6 @@ sealed interface PlayerEffect {
     data object ScreenLocked : PlayerEffect
     data object SubtitleUnsupported : PlayerEffect
     data object SubtitleLoadFailed : PlayerEffect
+    /** Send the app to the background so audio continues (after "Play as audio"). */
+    data object MoveToBackground : PlayerEffect
 }
