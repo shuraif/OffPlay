@@ -23,6 +23,7 @@ internal object SettingsKeys {
     val subtitleSize = floatPreferencesKey("subtitleSize")
     val subtitleColor = stringPreferencesKey("subtitleColor")
     val subtitleEdge = stringPreferencesKey("subtitleEdge")
+    val subtitleBackground = floatPreferencesKey("subtitleBackground")
     val preferredAudioLang = stringPreferencesKey("preferredAudioLang")
     val preferredSubtitleLang = stringPreferencesKey("preferredSubtitleLang")
     val autoPip = booleanPreferencesKey("autoPip")

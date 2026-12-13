@@ -5,6 +5,7 @@ import dev.blackout.player.data.db.PlaybackProgressEntity
 import dev.blackout.player.data.db.ProgressDao
 import dev.blackout.player.domain.model.PlaybackProgress
 import dev.blackout.player.domain.model.ProgressPolicy
+import dev.blackout.player.domain.model.TrackChoices
 import dev.blackout.player.domain.repository.ProgressRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,6 +23,41 @@ class ProgressRepositoryImpl @Inject constructor(
 
     override suspend fun get(mediaKey: String): PlaybackProgress? =
         dao.get(mediaKey)?.let { PlaybackProgress(it.positionMs, it.durationMs, it.watched) }
+
+    override suspend fun getChoices(mediaKey: String): TrackChoices? = dao.get(mediaKey)?.let {
+        TrackChoices(it.audioTrackId, it.subtitleTrackId, it.subtitleDelayMs)
+    }
+
+    override suspend fun updateChoices(mediaKey: String, durationMs: Long, transform: (TrackChoices) -> TrackChoices) = mutex.withLock {
+        val now = clock.nowSec()
+        val base = dao.get(mediaKey) ?: newEntity(mediaKey, durationMs, now)
+        val choices = transform(TrackChoices(base.audioTrackId, base.subtitleTrackId, base.subtitleDelayMs))
+        dao.upsert(
+            base.copy(
+                audioTrackId = choices.audioTrackId,
+                subtitleTrackId = choices.subtitleTrackId,
+                subtitleDelayMs = choices.subtitleDelayMs,
+            ),
+        )
+    }
+
+    override suspend fun setWatched(entries: List<Pair<String, Long>>, watched: Boolean) = mutex.withLock {
+        val now = clock.nowSec()
+        entries.forEach { (key, durationMs) ->
+            val existing = dao.get(key)
+            when {
+                existing != null -> dao.upsert(
+                    existing.copy(watched = watched, positionMs = 0L, durationMs = maxOf(existing.durationMs, durationMs)),
+                )
+                // Never opened: marking watched creates the row (clearing NEW). It was not *played*, so lastPlayedAt stays 0.
+                watched -> dao.upsert(newEntity(key, durationMs, now).copy(watched = true, lastPlayedAt = 0L))
+            }
+        }
+    }
+
+    override suspend fun delete(mediaKeys: List<String>) = mutex.withLock {
+        if (mediaKeys.isNotEmpty()) dao.delete(mediaKeys)
+    }
 
     override suspend fun markOpened(mediaKey: String, durationMs: Long) = mutex.withLock {
         val now = clock.nowSec()

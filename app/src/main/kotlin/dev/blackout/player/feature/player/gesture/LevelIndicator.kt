@@ -38,6 +38,7 @@ import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.Surface1
 import dev.blackout.player.ui.theme.TabularNumbers
+import dev.blackout.player.ui.theme.Warn
 
 enum class LevelKind { BRIGHTNESS, VOLUME }
 
@@ -72,14 +73,17 @@ fun LevelIndicator(
                     .background(Divider),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                // Volume above 100% fills the bar in amber (§5.2.3): the bar shows the share of the full 0–200% range.
+                val boosted = kind == LevelKind.VOLUME && percent > 100
+                val fill = if (kind == LevelKind.VOLUME && percent > 100) percent / 200f else percent.coerceIn(0, 100) / 100f
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(percent.coerceIn(0, 100) / 100f)
-                        .background(Accent),
+                        .fillMaxHeight(fill)
+                        .background(if (boosted) Warn else Accent),
                 )
             }
-            Text("$percent%", style = TabularNumbers, color = OnBlack)
+            Text("$percent%", style = TabularNumbers, color = if (kind == LevelKind.VOLUME && percent > 100) Warn else OnBlack)
         }
     }
 }

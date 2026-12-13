@@ -5,6 +5,9 @@ data class QueueEntry(
     val uri: String,
     val title: String,
     val durationMs: Long,
+    /** MediaStore `RELATIVE_PATH` and file name, used to find same-name subtitle files next to the video. */
+    val relativePath: String? = null,
+    val fileName: String? = null,
 )
 
 /** What the player should play: an ordered queue and which entry starts. */
@@ -46,9 +49,10 @@ object PlaybackRequests {
             uri = launch.uri,
             title = title,
             durationMs = 0L,
+            fileName = displayName.ifBlank { null },
         )
         return PlaybackRequest(listOf(entry), 0)
     }
 
-    private fun VideoItem.toEntry() = QueueEntry(MediaKeys.forMediaStoreId(id), uri, name, durationMs)
+    private fun VideoItem.toEntry() = QueueEntry(MediaKeys.forMediaStoreId(id), uri, name, durationMs, folderPath, name)
 }

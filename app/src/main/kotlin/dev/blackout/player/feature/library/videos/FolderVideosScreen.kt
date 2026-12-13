@@ -8,7 +8,9 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,9 +21,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.blackout.player.R
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.domain.model.VideoItem
+import dev.blackout.player.domain.model.VideoSelection
 import dev.blackout.player.domain.model.VideoSort
 import dev.blackout.player.domain.model.VideoSortField
 import dev.blackout.player.feature.library.components.SortSheet
+import dev.blackout.player.feature.library.components.VideoActionsAction
+import dev.blackout.player.feature.library.components.SelectionTopBar
+import dev.blackout.player.feature.library.components.VideoActionsHost
 import dev.blackout.player.feature.library.components.VideoCollection
 import dev.blackout.player.feature.library.components.labelRes
 import dev.blackout.player.ui.components.BlackScaffold
@@ -35,7 +41,26 @@ fun FolderVideosRoute(
     viewModel: FolderVideosViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FolderVideosScreen(viewModel.folderName, state, viewModel::onAction, onBack, onPlay)
+    val actionsState by viewModel.actions.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val onSelection = viewModel.actions::onAction
+    FolderVideosScreen(
+        title = viewModel.folderName,
+        state = state,
+        selection = actionsState.selection,
+        onAction = viewModel::onAction,
+        onSelection = onSelection,
+        onBack = onBack,
+        onPlay = onPlay,
+        snackbar = snackbar,
+    )
+    VideoActionsHost(
+        state = actionsState,
+        visibleIds = remember(state.videos) { state.videos.map { it.id }.toSet() },
+        effects = viewModel.actions.effects,
+        snackbar = snackbar,
+        onAction = onSelection,
+    )
 }
 
 @Composable
@@ -45,12 +70,20 @@ fun FolderVideosScreen(
     onAction: (FolderVideosAction) -> Unit,
     onBack: () -> Unit,
     onPlay: (VideoItem) -> Unit,
+    snackbar: SnackbarHostState? = null,
+    selection: VideoSelection = VideoSelection(),
+    onSelection: (VideoActionsAction) -> Unit = {},
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
     val isGrid = state.viewMode == LibraryViewMode.GRID
 
     BlackScaffold(
+        snackbarHostState = snackbar,
         topBar = {
+            if (selection.isActive) {
+                SelectionTopBar(selection.count, selection.allSelected(state.videos.map { it.id }), onSelection)
+                return@BlackScaffold
+            }
             BlackTopBar(title = title, onBack = onBack, actions = {
                 IconButton(onClick = { onAction(FolderVideosAction.ToggleViewMode) }) {
                     Icon(
@@ -71,7 +104,10 @@ fun FolderVideosScreen(
                 videos = state.videos,
                 newIds = state.newIds,
                 viewMode = state.viewMode,
-                onVideoClick = onPlay,
+                // While selecting, a tap toggles instead of playing.
+                onVideoClick = { if (selection.isActive) onSelection(VideoActionsAction.Toggle(it)) else onPlay(it) },
+                onVideoLongClick = { onSelection(VideoActionsAction.LongPress(it)) },
+                selectedIds = selection.ids.takeIf { selection.isActive },
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
             )

@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.blackout.player.core.common.Clock
+import dev.blackout.player.data.media.MediaFileActions
+import dev.blackout.player.feature.library.components.VideoActionsController
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.data.settings.SettingsRepository
 import dev.blackout.player.domain.model.NewVideoPolicy
+import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
 import dev.blackout.player.domain.usecase.ObserveLibraryUseCase
 import dev.blackout.player.navigation.FolderVideosRoute
@@ -26,6 +29,8 @@ class FolderVideosViewModel @Inject constructor(
     private val getVideos: GetVideosInFolderUseCase,
     private val settings: SettingsRepository,
     private val clock: Clock,
+    fileActions: MediaFileActions,
+    progress: ProgressRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FolderVideosRoute>()
@@ -43,6 +48,9 @@ class FolderVideosViewModel @Inject constructor(
                 viewMode = prefs.libraryViewMode,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderVideosUiState())
+
+    /** Multi-select: share, delete, mark watched/unwatched, view info, rename (§5.1.4). */
+    val actions = VideoActionsController(viewModelScope, fileActions, progress) { state.value.videos }
 
     fun onAction(action: FolderVideosAction) {
         when (action) {

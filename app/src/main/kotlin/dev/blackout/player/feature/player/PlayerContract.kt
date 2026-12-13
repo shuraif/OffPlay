@@ -1,7 +1,15 @@
 package dev.blackout.player.feature.player
 
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import dev.blackout.player.data.settings.DecoderMode
+import dev.blackout.player.data.settings.SubtitleColor
+import dev.blackout.player.data.settings.SubtitleEdge
+import dev.blackout.player.domain.model.TrackOption
+import dev.blackout.player.feature.player.gesture.LevelKind
+import dev.blackout.player.feature.player.gesture.TapZone
+import dev.blackout.player.feature.player.gesture.ZoomValues
+import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.playback.PlayerError
 
 @Immutable
@@ -31,13 +39,59 @@ data class PlayerUiState(
     val restoredBrightness: Float? = null,
     /** True once the user dragged brightness in this session, so the final level is worth remembering. */
     val brightnessChangedByUser: Boolean = false,
+
+    // ---- Milestone 3 ----
+    /** Double-tap seek ripple: which zone and the accumulated seconds (`±10`, `±20`, ...). */
+    val doubleTap: DoubleTapState? = null,
+    val seekStepSec: Int = 10,
+    val zoom: ZoomValues = ZoomValues(),
+    /** True while two fingers are on the screen; drives the `2.3x` pill. */
+    val pinching: Boolean = false,
+    val aspectMode: AspectMode = AspectMode.FIT,
+    /** Non-null for 1 s after the aspect mode changes; the label to flash. */
+    val aspectLabel: AspectMode? = null,
+    val locked: Boolean = false,
+    /** True while the floating Unlock button is showing (after any touch while locked; hides after 3 s). */
+    val unlockVisible: Boolean = false,
+    val unlockOnLongPress: Boolean = false,
+    /** 0..2: above 1 the software boost is active. */
+    val volumeLevel: Float = 0f,
+    /** False when the device refused `LoudnessEnhancer`; volume then stops at 100%. */
+    val boostAvailable: Boolean = true,
+    val speed: Float = 1f,
+    val audioTracks: List<TrackOption> = emptyList(),
+    val subtitleTracks: List<TrackOption> = emptyList(),
+    val subtitlesOff: Boolean = false,
+    val subtitleStyle: SubtitleStyle = SubtitleStyle(),
+    /** Delay applied to the selected *external* subtitle file, in ms (§5.3.2). */
+    val subtitleDelayMs: Long = 0L,
+    /** False while an embedded track (or none) is selected: Media3 cannot shift those, so the control is disabled. */
+    val subtitleDelaySupported: Boolean = false,
+    val sheet: PlayerSheet? = null,
+    /** Requested orientation override from the rotate button, or `null` to follow the video's aspect ratio. */
+    val forcedLandscape: Boolean? = null,
 )
+
+@Immutable
+data class SubtitleStyle(
+    /** 0.5..3.0 (50%–300%). */
+    val scale: Float = 1f,
+    val color: SubtitleColor = SubtitleColor.WHITE,
+    val edge: SubtitleEdge = SubtitleEdge.OUTLINE,
+    /** 0..1 background opacity behind each line. */
+    val background: Float = 0f,
+)
+
+enum class PlayerSheet { AUDIO, SUBTITLES, SPEED, DECODER }
+
+@Immutable
+data class DoubleTapState(val zone: TapZone, val seconds: Int, val token: Long)
 
 @Immutable
 data class ScrubState(val targetMs: Long, val deltaMs: Long)
 
 @Immutable
-data class LevelIndicatorState(val kind: dev.blackout.player.feature.player.gesture.LevelKind, val percent: Int)
+data class LevelIndicatorState(val kind: LevelKind, val percent: Int)
 
 sealed interface PlayerAction {
     data object TogglePlay : PlayerAction
@@ -47,7 +101,6 @@ sealed interface PlayerAction {
     data class SeekBy(val deltaMs: Long) : PlayerAction
     data class SeekTo(val positionMs: Long) : PlayerAction
     data class Dragging(val active: Boolean) : PlayerAction
-    data class SheetOpen(val open: Boolean) : PlayerAction
     data class SetDecoder(val mode: DecoderMode) : PlayerAction
     data object TrySoftwareDecoder : PlayerAction
     data object PlayAudioOnly : PlayerAction
@@ -55,16 +108,43 @@ sealed interface PlayerAction {
     data object ResumeFromPrompt : PlayerAction
     data object DeclineResumePrompt : PlayerAction
     data class BrightnessGesture(val fraction: Float) : PlayerAction
-    data class VolumeGesture(val fraction: Float) : PlayerAction
+    /** [level] is 0..2 (200% with boost). */
+    data class VolumeGesture(val level: Float) : PlayerAction
     data object LevelGestureEnded : PlayerAction
     data class ScrubChanged(val targetMs: Long, val deltaMs: Long) : PlayerAction
     data class ScrubCommit(val targetMs: Long) : PlayerAction
     data object ScrubCancelled : PlayerAction
     /** The window's final brightness when the player closes, so it can be remembered. */
     data class PersistBrightness(val fraction: Float) : PlayerAction
+
+    // ---- Milestone 3 ----
+    data class DoubleTap(val zone: TapZone, val count: Int) : PlayerAction
+    data class ZoomChanged(val zoom: ZoomValues) : PlayerAction
+    data class Pinching(val active: Boolean) : PlayerAction
+    data object ResetZoom : PlayerAction
+    data object CycleAspect : PlayerAction
+    data object Lock : PlayerAction
+    data object Unlock : PlayerAction
+    data object LockedTouch : PlayerAction
+    data object ToggleRotation : PlayerAction
+    data class OpenSheet(val sheet: PlayerSheet?) : PlayerAction
+    data class SetSpeed(val speed: Float) : PlayerAction
+    data class SelectAudio(val option: TrackOption) : PlayerAction
+    /** `null` turns subtitles off. */
+    data class SelectSubtitle(val option: TrackOption?) : PlayerAction
+    data class AddSubtitleFile(val uri: Uri) : PlayerAction
+    data class AdjustSubtitleDelay(val deltaMs: Long) : PlayerAction
+    data object ResetSubtitleDelay : PlayerAction
+    data class SetSubtitleStyle(val style: SubtitleStyle) : PlayerAction
+    /** Hardware volume key: +1 / -1 step, continuing into the boost range above 100% (§5.2.3). */
+    data class VolumeKey(val up: Boolean) : PlayerAction
 }
 
 sealed interface PlayerEffect {
     data class Resumed(val positionMs: Long) : PlayerEffect
     data class DecoderChanged(val mode: DecoderMode) : PlayerEffect
+    data object BoostUnavailable : PlayerEffect
+    data object ScreenLocked : PlayerEffect
+    data object SubtitleUnsupported : PlayerEffect
+    data object SubtitleLoadFailed : PlayerEffect
 }

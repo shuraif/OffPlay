@@ -36,6 +36,14 @@ class PlayerConnection @Inject constructor(
         c.sendCustomCommand(SessionCommands.SET_SEEK_MODE, SessionCommands.seekModeArgs(mode)).awaitOnMain(context)
     }
 
+    /** Sets the volume-boost gain; false when the device cannot apply it (the UI then clamps at 100%). */
+    suspend fun setAudioBoost(gainMb: Int): Boolean {
+        val c = controller ?: return false
+        val result = c.sendCustomCommand(SessionCommands.SET_AUDIO_BOOST, SessionCommands.audioBoostArgs(gainMb))
+            .awaitOnMain(context)
+        return result.resultCode == SessionResult.RESULT_SUCCESS
+    }
+
     /** Stops playback (persisting progress via the service) and disconnects. */
     fun release() {
         controller?.run {

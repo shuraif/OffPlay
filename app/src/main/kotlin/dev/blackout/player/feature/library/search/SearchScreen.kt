@@ -15,6 +15,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +32,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import dev.blackout.player.R
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.domain.model.VideoItem
+import dev.blackout.player.domain.model.VideoSelection
+import dev.blackout.player.feature.library.components.VideoActionsAction
+import dev.blackout.player.feature.library.components.SelectionTopBar
+import dev.blackout.player.feature.library.components.VideoActionsHost
 import dev.blackout.player.feature.library.components.VideoCollection
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.components.EmptyState
@@ -45,7 +50,17 @@ fun SearchRoute(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SearchScreen(state, viewModel::onAction, onBack, onPlay)
+    val actionsState by viewModel.actions.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val onSelection = viewModel.actions::onAction
+    SearchScreen(state, viewModel::onAction, onBack, onPlay, snackbar, actionsState.selection, onSelection)
+    VideoActionsHost(
+        state = actionsState,
+        visibleIds = remember(state.results) { state.results.map { it.id }.toSet() },
+        effects = viewModel.actions.effects,
+        snackbar = snackbar,
+        onAction = onSelection,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,13 +70,21 @@ fun SearchScreen(
     onAction: (SearchAction) -> Unit,
     onBack: () -> Unit,
     onPlay: (VideoItem) -> Unit,
+    snackbar: SnackbarHostState? = null,
+    selection: VideoSelection = VideoSelection(),
+    onSelection: (VideoActionsAction) -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     BlackScaffold(
+        snackbarHostState = snackbar,
         topBar = {
+            if (selection.isActive) {
+                SelectionTopBar(selection.count, selection.allSelected(state.results.map { it.id }), onSelection)
+                return@BlackScaffold
+            }
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -112,7 +135,9 @@ fun SearchScreen(
                 videos = state.results,
                 newIds = state.newIds,
                 viewMode = LibraryViewMode.LIST,
-                onVideoClick = onPlay,
+                onVideoClick = { if (selection.isActive) onSelection(VideoActionsAction.Toggle(it)) else onPlay(it) },
+                onVideoLongClick = { onSelection(VideoActionsAction.LongPress(it)) },
+                selectedIds = selection.ids.takeIf { selection.isActive },
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
             )

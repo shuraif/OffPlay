@@ -5,14 +5,22 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -23,42 +31,65 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
-import androidx.media3.ui.compose.modifiers.resizeWithContentScale
-import androidx.media3.ui.compose.state.rememberPresentationState
-import androidx.compose.ui.layout.ContentScale
 import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.core.common.findActivity
+import dev.blackout.player.core.permissions.NotificationPermission
 import dev.blackout.player.data.settings.DecoderMode
+import dev.blackout.player.feature.player.controls.DoubleTapFeedback
+import dev.blackout.player.feature.player.controls.InfoPill
 import dev.blackout.player.feature.player.controls.PlayerControls
+import dev.blackout.player.feature.player.controls.ResetZoomChip
+import dev.blackout.player.feature.player.controls.UnlockButton
+import dev.blackout.player.feature.player.controls.formatZoom
 import dev.blackout.player.feature.player.gesture.BrightnessController
 import dev.blackout.player.feature.player.gesture.GestureEffect
+import dev.blackout.player.feature.player.gesture.GestureInputs
 import dev.blackout.player.feature.player.gesture.GestureOverlay
 import dev.blackout.player.feature.player.gesture.LevelIndicator
 import dev.blackout.player.feature.player.gesture.LevelKind
+import dev.blackout.player.feature.player.gesture.PinchDelta
 import dev.blackout.player.feature.player.gesture.SeekPreview
-import dev.blackout.player.playback.SystemVolume
+import dev.blackout.player.feature.player.gesture.ZoomMath
+import dev.blackout.player.feature.player.gesture.ZoomValues
+import dev.blackout.player.feature.player.sheets.AudioTrackSheet
 import dev.blackout.player.feature.player.sheets.DecoderSheet
+import dev.blackout.player.feature.player.sheets.SpeedSheet
+import dev.blackout.player.feature.player.sheets.SubtitleSheet
+import dev.blackout.player.feature.player.surface.AspectMode
+import dev.blackout.player.feature.player.surface.SubtitleLayer
+import dev.blackout.player.feature.player.surface.VideoSurface
+import dev.blackout.player.playback.AudioBoostMath
 import dev.blackout.player.ui.components.BlackDialog
 import dev.blackout.player.ui.components.BlackSnackbarHost
 import dev.blackout.player.ui.theme.Accent
@@ -73,11 +104,71 @@ fun PlayerRoute(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
+    PlayerEffects(viewModel, snackbar)
+
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (NotificationPermission.shouldAsk(context)) notificationLauncher.launch(NotificationPermission.PERMISSION)
+    }
+
+    PlayerWindowEffects(
+        isPlaying = state.isPlaying,
+        videoWidth = state.videoWidth,
+        videoHeight = state.videoHeight,
+        forcedLandscape = state.forcedLandscape,
+    )
+    val lockedToast = stringResource(R.string.player_locked_toast)
+    // While locked, system Back only says so (§5.2.7); otherwise it leaves the player.
+    BackHandler {
+        if (state.locked) {
+            Toast.makeText(context, lockedToast, Toast.LENGTH_SHORT).show()
+            viewModel.onAction(PlayerAction.LockedTouch)
+        } else {
+            onExit()
+        }
+    }
+
+    val activity = context.findActivity()
+    val brightness = remember(activity) { activity?.let(::BrightnessController) }
+    BrightnessEffects(brightness, state.restoredBrightness, state.brightnessChangedByUser) {
+        viewModel.onAction(PlayerAction.PersistBrightness(it))
+    }
+
+    val pickSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onAction(PlayerAction.AddSubtitleFile(it)) }
+    }
+
+    PlayerScreen(
+        state = state,
+        player = player,
+        snackbar = snackbar,
+        onAction = viewModel::onAction,
+        onBack = onExit,
+        brightness = brightness,
+        onPickSubtitle = { pickSubtitle.launch(SUBTITLE_MIME_TYPES) },
+        onGrantAccess = {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        },
+    )
+}
+
+/** File managers often label `.ass` as a generic type, so the picker accepts any file; the extension decides (§4.4). */
+private val SUBTITLE_MIME_TYPES = arrayOf("text/*", "application/x-subrip", "application/octet-stream", "*/*")
+
+@Composable
+private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState) {
     val resumedText = stringResource(R.string.player_resumed, "%s")
     val startOver = stringResource(R.string.player_start_over)
     val decoderTemplate = stringResource(R.string.decoder_snackbar, "%s")
     val hwLabel = stringResource(R.string.decoder_hardware)
     val swLabel = stringResource(R.string.decoder_software)
+    val boostText = stringResource(R.string.player_boost_unavailable)
+    val lockedText = stringResource(R.string.player_locked_toast)
+    val subUnsupported = stringResource(R.string.subtitles_unsupported_file)
+    val subFailed = stringResource(R.string.subtitles_load_failed)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -93,42 +184,13 @@ fun PlayerRoute(
                 is PlayerEffect.DecoderChanged -> snackbar.showSnackbar(
                     decoderTemplate.format(if (effect.mode == DecoderMode.HARDWARE_FIRST) hwLabel else swLabel),
                 )
+                PlayerEffect.BoostUnavailable -> snackbar.showSnackbar(boostText)
+                PlayerEffect.ScreenLocked -> snackbar.showSnackbar(lockedText)
+                PlayerEffect.SubtitleUnsupported -> snackbar.showSnackbar(subUnsupported)
+                PlayerEffect.SubtitleLoadFailed -> snackbar.showSnackbar(subFailed)
             }
         }
     }
-
-    val notificationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { }
-    LaunchedEffect(Unit) {
-        if (dev.blackout.player.core.permissions.NotificationPermission.shouldAsk(context)) {
-            notificationLauncher.launch(dev.blackout.player.core.permissions.NotificationPermission.PERMISSION)
-        }
-    }
-
-    PlayerWindowEffects(isPlaying = state.isPlaying, videoWidth = state.videoWidth, videoHeight = state.videoHeight)
-    BackHandler(onBack = onExit)
-
-    val activity = context.findActivity()
-    val brightness = remember(activity) { activity?.let(::BrightnessController) }
-    val volume = remember { SystemVolume(context.applicationContext) }
-    BrightnessEffects(brightness, state.restoredBrightness, state.brightnessChangedByUser, onPersist = { viewModel.onAction(PlayerAction.PersistBrightness(it)) })
-
-    PlayerScreen(
-        state = state,
-        player = player,
-        snackbar = snackbar,
-        onAction = viewModel::onAction,
-        onBack = onExit,
-        brightness = brightness,
-        volume = volume,
-        onGrantAccess = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        },
-    )
 }
 
 @Composable
@@ -140,41 +202,51 @@ fun PlayerScreen(
     onBack: () -> Unit,
     onGrantAccess: () -> Unit,
     brightness: BrightnessController? = null,
-    volume: SystemVolume? = null,
+    onPickSubtitle: () -> Unit = {},
 ) {
-    var showDecoderSheet by rememberSaveable { mutableStateOf(false) }
     val loadingLabel = stringResource(R.string.player_loading)
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val currentState by rememberUpdatedState(state)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        player?.let { VideoSurface(it) }
-
-        // Gestures: tap toggles controls, left vertical drag = brightness, right = volume (§5.2). Disabled while a
-        // sheet, dialog or error is up so it never fights them.
-        GestureOverlay(
-            enabled = state.error == null && state.resumePromptMs == null && !showDecoderSheet,
-            readBrightness = { brightness?.current() ?: 0.5f },
-            readVolume = { volume?.currentFraction() ?: 0.5f },
-            readPosition = { player?.currentPosition ?: 0L },
-            readDuration = { player?.duration?.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L },
-            onEffect = { effect ->
-                when (effect) {
-                    GestureEffect.Tap -> onAction(PlayerAction.ToggleControls)
-                    is GestureEffect.BrightnessChanged -> {
-                        brightness?.set(effect.value)
-                        onAction(PlayerAction.BrightnessGesture(effect.value))
-                    }
-                    is GestureEffect.VolumeChanged -> {
-                        // Show the level the device really reached (volume is stepped and can be refused).
-                        val reached = volume?.setFraction(effect.value) ?: (effect.value * 100).toInt()
-                        onAction(PlayerAction.VolumeGesture(reached / 100f))
-                    }
-                    GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
-                    is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
-                    is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
-                    GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { viewSize = it }
+            // Hardware volume keys continue into the boost range above 100% (§5.2.3).
+            .onPreviewKeyEvent { event ->
+                val up = event.key == Key.VolumeUp
+                if ((up || event.key == Key.VolumeDown) && event.type == KeyEventType.KeyDown && !currentState.locked) {
+                    onAction(PlayerAction.VolumeKey(up))
+                    true
+                } else {
+                    false
                 }
-            },
-        )
+            }
+            .focusRequester(focus)
+            .focusable(),
+    ) {
+        player?.let { p ->
+            VideoSurface(
+                player = p,
+                aspectMode = state.aspectMode,
+                zoom = { currentState.zoom },
+                videoWidthPx = state.videoWidth,
+                videoHeightPx = state.videoHeight,
+            )
+            // Outside the zoom transform: subtitles never scale with pinch-zoom (§5.3.2).
+            SubtitleLayer(
+                player = p,
+                style = state.subtitleStyle,
+                bottomLift = if (state.controlsVisible && !state.locked) CONTROLS_HEIGHT else 0.dp,
+            )
+        }
+
+        PlayerGestures(state, player, brightness, viewSize, onAction)
+
+        DoubleTapFeedback(state.doubleTap, Modifier.fillMaxSize())
 
         if (state.isLoading && state.error == null) {
             CircularProgressIndicator(
@@ -183,12 +255,11 @@ fun PlayerScreen(
             )
         }
 
-        AnimatedVisibility(state.controlsVisible && state.error == null, enter = fadeIn(), exit = fadeOut()) {
-            PlayerControls(state, onAction, onBack, onOpenMenu = {
-                showDecoderSheet = true
-                onAction(PlayerAction.SheetOpen(true))
-            })
+        AnimatedVisibility(state.controlsVisible && state.error == null && !state.locked, enter = fadeIn(), exit = fadeOut()) {
+            PlayerControls(state, onAction, onBack, onOpenMenu = { onAction(PlayerAction.OpenSheet(PlayerSheet.DECODER)) })
         }
+
+        Indicators(state, onAction)
 
         state.error?.let { error ->
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -196,85 +267,202 @@ fun PlayerScreen(
             }
         }
 
-        state.levelIndicator?.let { indicator ->
-            val isBrightness = indicator.kind == LevelKind.BRIGHTNESS
-            LevelIndicator(
-                visible = true,
-                kind = indicator.kind,
-                percent = indicator.percent,
-                modifier = Modifier.align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd),
-            )
-        }
-
-        state.scrub?.let { scrub ->
-            SeekPreview(
-                visible = true,
-                targetMs = scrub.targetMs,
-                deltaMs = scrub.deltaMs,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        }
+        if (state.locked) LockLayer(state, onAction)
 
         BlackSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 
-    if (showDecoderSheet) {
-        DecoderSheet(
+    PlayerSheets(state, onAction, onPickSubtitle)
+    ResumePrompt(state, onAction)
+}
+
+/** Gesture layer, disabled while locked, a sheet or dialog is open, or an error shows (§5.2.1). */
+@Composable
+private fun PlayerGestures(
+    state: PlayerUiState,
+    player: Player?,
+    brightness: BrightnessController?,
+    viewSize: IntSize,
+    onAction: (PlayerAction) -> Unit,
+) {
+    val currentState by rememberUpdatedState(state)
+    val currentSize by rememberUpdatedState(viewSize)
+    val inputs = remember(player, brightness) {
+        GestureInputs(
+            brightness = { brightness?.current() ?: 0.5f },
+            volume = { currentState.volumeLevel },
+            position = { player?.currentPosition ?: 0L },
+            duration = { player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L },
+            zoomed = { currentState.zoom.scale > 1f },
+            volumeMax = { if (currentState.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f },
+        )
+    }
+    GestureOverlay(
+        enabled = state.error == null && state.resumePromptMs == null && state.sheet == null && !state.locked,
+        inputs = inputs,
+        onEffect = { effect ->
+            when (effect) {
+                is GestureEffect.Tap -> Unit // resolved into SingleTap / DoubleTap by the overlay
+                GestureEffect.SingleTap -> onAction(PlayerAction.ToggleControls)
+                is GestureEffect.DoubleTap -> onAction(PlayerAction.DoubleTap(effect.zone, effect.count))
+                is GestureEffect.BrightnessChanged -> {
+                    brightness?.set(effect.value)
+                    onAction(PlayerAction.BrightnessGesture(effect.value))
+                }
+                is GestureEffect.VolumeChanged -> onAction(PlayerAction.VolumeGesture(effect.value))
+                GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
+                is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
+                is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
+                GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
+                is GestureEffect.Panned ->
+                    onAction(PlayerAction.ZoomChanged(pan(currentState, currentSize, effect.dx, effect.dy)))
+                GestureEffect.ZoomStarted -> onAction(PlayerAction.Pinching(true))
+                GestureEffect.ZoomEnded -> onAction(PlayerAction.Pinching(false))
+            }
+        },
+        onPinch = { delta -> onAction(PlayerAction.ZoomChanged(pinch(currentState, currentSize, delta))) },
+    )
+}
+
+/** Content size the zoom clamps against: the video's own pixel size at 100%, otherwise the view. */
+private fun contentSize(state: PlayerUiState, view: IntSize): Pair<Float, Float> =
+    if (state.aspectMode == AspectMode.ORIGINAL && state.videoWidth > 0) {
+        state.videoWidth.toFloat() to state.videoHeight.toFloat()
+    } else {
+        view.width.toFloat() to view.height.toFloat()
+    }
+
+private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValues {
+    val (cw, ch) = contentSize(state, view)
+    // Centroid relative to the view centre, which is the graphicsLayer pivot.
+    val c = d.centroid - Offset(view.width / 2f, view.height / 2f)
+    return ZoomMath.transform(state.zoom, d.zoom, c.x, c.y, d.pan.x, d.pan.y, cw, ch, view.width.toFloat(), view.height.toFloat())
+}
+
+private fun pan(state: PlayerUiState, view: IntSize, dx: Float, dy: Float): ZoomValues {
+    val (cw, ch) = contentSize(state, view)
+    return ZoomMath.pan(state.zoom, dx, dy, cw, ch, view.width.toFloat(), view.height.toFloat())
+}
+
+@Composable
+private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    state.levelIndicator?.let { indicator ->
+        LevelIndicator(
+            visible = true,
+            kind = indicator.kind,
+            percent = indicator.percent,
+            modifier = Modifier.align(if (indicator.kind == LevelKind.BRIGHTNESS) Alignment.CenterStart else Alignment.CenterEnd),
+        )
+    }
+    state.scrub?.let { scrub ->
+        SeekPreview(visible = true, targetMs = scrub.targetMs, deltaMs = scrub.deltaMs, modifier = Modifier.align(Alignment.TopCenter))
+    }
+    InfoPill(formatZoom(state.zoom.scale), visible = state.pinching, modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+    InfoPill(
+        text = state.aspectLabel?.let { stringResource(it.labelRes) }.orEmpty(),
+        visible = state.aspectLabel != null,
+        modifier = Modifier.align(Alignment.Center),
+    )
+    ResetZoomChip(
+        visible = state.zoom.scale > 1f && !state.pinching && !state.locked,
+        onReset = { onAction(PlayerAction.ResetZoom) },
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 16.dp),
+    )
+}
+
+/** Swallows every touch while locked; any touch reveals the floating Unlock button (§5.2.7). */
+@Composable
+private fun BoxScope.LockLayer(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false).consume()
+                    onAction(PlayerAction.LockedTouch)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    )
+    UnlockButton(
+        visible = state.unlockVisible,
+        longPress = state.unlockOnLongPress,
+        onUnlock = { onAction(PlayerAction.Unlock) },
+        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+    )
+}
+
+@Composable
+private fun PlayerSheets(state: PlayerUiState, onAction: (PlayerAction) -> Unit, onPickSubtitle: () -> Unit) {
+    val close = { onAction(PlayerAction.OpenSheet(null)) }
+    when (state.sheet) {
+        PlayerSheet.AUDIO -> AudioTrackSheet(
+            tracks = state.audioTracks,
+            onSelect = {
+                onAction(PlayerAction.SelectAudio(it))
+                close()
+            },
+            onDismiss = close,
+        )
+        PlayerSheet.SUBTITLES -> SubtitleSheet(
+            tracks = state.subtitleTracks,
+            off = state.subtitlesOff,
+            style = state.subtitleStyle,
+            delayMs = state.subtitleDelayMs,
+            delaySupported = state.subtitleDelaySupported,
+            onSelect = { onAction(PlayerAction.SelectSubtitle(it)) },
+            onAddFile = onPickSubtitle,
+            onDelay = { onAction(PlayerAction.AdjustSubtitleDelay(it)) },
+            onResetDelay = { onAction(PlayerAction.ResetSubtitleDelay) },
+            onStyle = { onAction(PlayerAction.SetSubtitleStyle(it)) },
+            onDismiss = close,
+        )
+        PlayerSheet.SPEED -> SpeedSheet(state.speed, onSpeed = { onAction(PlayerAction.SetSpeed(it)) }, onDismiss = close)
+        PlayerSheet.DECODER -> DecoderSheet(
             selected = state.decoderMode,
             onSelect = {
                 onAction(PlayerAction.SetDecoder(it))
-                showDecoderSheet = false
-                onAction(PlayerAction.SheetOpen(false))
+                close()
             },
-            onDismiss = {
-                showDecoderSheet = false
-                onAction(PlayerAction.SheetOpen(false))
-            },
+            onDismiss = close,
         )
-    }
-
-    state.resumePromptMs?.let { at ->
-        val time = TimeFormat.duration(at)
-        BlackDialog(
-            onDismiss = { onAction(PlayerAction.DeclineResumePrompt) },
-            title = stringResource(R.string.player_resume_prompt_title),
-            text = stringResource(R.string.player_resume_prompt_text, time),
-            confirmButton = {
-                TextButton(onClick = { onAction(PlayerAction.ResumeFromPrompt) }) {
-                    Text(stringResource(R.string.player_resume), color = Accent)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(PlayerAction.DeclineResumePrompt) }) {
-                    Text(stringResource(R.string.player_start_over), color = Accent)
-                }
-            },
-        )
+        null -> Unit
     }
 }
 
-/** `PlayerSurface` letterboxed to the video's aspect ratio; shutter stays black until the first frame. */
 @Composable
-private fun VideoSurface(player: Player) {
-    val presentation = rememberPresentationState(player)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        PlayerSurface(
-            player = player,
-            surfaceType = SURFACE_TYPE_SURFACE_VIEW,
-            modifier = Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
-        )
-        if (presentation.coverSurface) {
-            Box(Modifier.fillMaxSize().background(Color.Black))
-        }
-    }
+private fun ResumePrompt(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    val at = state.resumePromptMs ?: return
+    val time = TimeFormat.duration(at)
+    BlackDialog(
+        onDismiss = { onAction(PlayerAction.DeclineResumePrompt) },
+        title = stringResource(R.string.player_resume_prompt_title),
+        text = stringResource(R.string.player_resume_prompt_text, time),
+        confirmButton = {
+            TextButton(onClick = { onAction(PlayerAction.ResumeFromPrompt) }) {
+                Text(stringResource(R.string.player_resume), color = Accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(PlayerAction.DeclineResumePrompt) }) {
+                Text(stringResource(R.string.player_start_over), color = Accent)
+            }
+        },
+    )
 }
+
+/** Approximate height of the bottom controls, used to lift subtitles above them while visible (§5.3.2). */
+private val CONTROLS_HEIGHT = 150.dp
 
 /**
  * Window side effects while the player is on screen: immersive system bars, keep-screen-on while playing,
- * and orientation chosen from the video's aspect ratio. Everything is restored on exit.
+ * and orientation chosen from the video's aspect ratio (or the rotate button). Everything is restored on exit.
  */
 @Composable
-private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight: Int) {
+private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight: Int, forcedLandscape: Boolean?) {
     val activity = LocalContext.current.findActivity() ?: return
 
     DisposableEffect(activity) {
@@ -298,10 +486,13 @@ private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight
         onDispose { }
     }
 
-    DisposableEffect(videoWidth, videoHeight) {
-        if (videoWidth > 0 && videoHeight > 0) {
-            activity.requestedOrientation = orientationFor(videoWidth, videoHeight)
+    DisposableEffect(videoWidth, videoHeight, forcedLandscape) {
+        val requested = when (forcedLandscape) {
+            true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            false -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            null -> if (videoWidth > 0 && videoHeight > 0) orientationFor(videoWidth, videoHeight) else null
         }
+        requested?.let { activity.requestedOrientation = it }
         onDispose { }
     }
 }
@@ -311,7 +502,6 @@ private fun orientationFor(width: Int, height: Int): Int = when {
     height > width -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
     else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
 }
-
 
 /**
  * Applies the remembered brightness when the player opens and, on leaving, remembers the final value and hands

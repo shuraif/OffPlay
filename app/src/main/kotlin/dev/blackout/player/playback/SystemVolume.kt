@@ -17,6 +17,12 @@ class SystemVolume @Inject constructor(
     fun currentFraction(): Float =
         VolumeMath.fractionFor(audio.getStreamVolume(STREAM), audio.getStreamMinVolume(STREAM), audio.getStreamMaxVolume(STREAM))
 
+    /** One hardware volume step as a fraction of the full range. */
+    fun stepFraction(): Float {
+        val range = audio.getStreamMaxVolume(STREAM) - audio.getStreamMinVolume(STREAM)
+        return if (range <= 0) 1f else 1f / range
+    }
+
     /** Applies [fraction] (0..1) to the media stream without showing the system volume UI; returns the real level in %. */
     fun setFraction(fraction: Float): Int {
         val min = audio.getStreamMinVolume(STREAM)

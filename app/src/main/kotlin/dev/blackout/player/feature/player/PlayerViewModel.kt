@@ -1,6 +1,7 @@
 package dev.blackout.player.feature.player
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,30 +9,50 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.blackout.player.core.common.DispatcherProvider
 import dev.blackout.player.core.di.ApplicationScope
 import dev.blackout.player.data.media.ExternalMediaResolver
+import dev.blackout.player.data.media.SubtitleSidecarFinder
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
+import dev.blackout.player.data.settings.Settings
 import dev.blackout.player.data.settings.SettingsRepository
+import dev.blackout.player.data.settings.UnlockMode
 import dev.blackout.player.domain.model.ExternalLaunch
 import dev.blackout.player.domain.model.MediaKeys
 import dev.blackout.player.domain.model.PlaybackRequest
 import dev.blackout.player.domain.model.PlaybackRequests
+import dev.blackout.player.domain.model.QueueEntry
 import dev.blackout.player.domain.model.ResumePolicy
+import dev.blackout.player.domain.model.TrackChoices
+import dev.blackout.player.domain.model.TrackOption
+import dev.blackout.player.domain.model.VideoSort
 import dev.blackout.player.domain.repository.LibraryRepository
 import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
 import dev.blackout.player.feature.player.gesture.BrightnessMath
 import dev.blackout.player.feature.player.gesture.LevelKind
 import dev.blackout.player.feature.player.gesture.SeekThrottle
+import dev.blackout.player.feature.player.gesture.TapZone
+import dev.blackout.player.feature.player.gesture.ZoomValues
 import dev.blackout.player.navigation.PlayerRoute
+import dev.blackout.player.playback.AudioBoostMath
 import dev.blackout.player.playback.PlayerConnection
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.playback.PlayerErrors
 import dev.blackout.player.playback.SeekMode
+import dev.blackout.player.playback.SubtitleExtras
+import dev.blackout.player.playback.SystemVolume
+import dev.blackout.player.playback.TrackIds
+import dev.blackout.player.playback.TrackMapper
+import dev.blackout.player.playback.subtitle.ExternalSubtitleRepository
+import dev.blackout.player.playback.subtitle.LoadedSubtitle
+import dev.blackout.player.playback.subtitle.SubtitleLoadResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -46,6 +67,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
@@ -56,7 +78,11 @@ class PlayerViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val resolver: ExternalMediaResolver,
     private val getVideos: GetVideosInFolderUseCase,
+    private val volume: SystemVolume,
+    private val subtitleFiles: ExternalSubtitleRepository,
+    private val sidecars: SubtitleSidecarFinder,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val dispatchers: DispatcherProvider,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<PlayerRoute>()
@@ -73,11 +99,14 @@ class PlayerViewModel @Inject constructor(
 
     private var hideJob: Job? = null
     private var dragging = false
-    private var sheetOpen = false
     private var pendingResumeMs: Long? = null
     private var indicatorHideJob: Job? = null
     private var scrubHideJob: Job? = null
     private var seekModeResetJob: Job? = null
+    private var doubleTapHideJob: Job? = null
+    private var aspectLabelJob: Job? = null
+    private var unlockHideJob: Job? = null
+    private var subtitleDelayJob: Job? = null
     private var scrubbing = false
     private var seekWhileDragging = true
     private val seekThrottle = SeekThrottle(LIVE_SEEK_INTERVAL_MS)
@@ -85,9 +114,26 @@ class PlayerViewModel @Inject constructor(
     private var liveSeeked = false
     private var resumeAfterScrub = false
     private var rememberBrightness = true
+    private var rememberSpeed = false
+    private var defaultSpeed = 1f
+    private var keepBoost = false
+    private var boostWarned = false
+    private var doubleTapToken = 0L
+
+    /** Sideloaded subtitle files for the current media item, by external id (`ext:N`). */
+    private val loadedSubtitles = LinkedHashMap<String, LoadedSubtitle>()
+    private var nextSubtitleId = 0
+    /** The item whose saved choices were applied, so they are applied once per item. */
+    private var choicesAppliedFor: String? = null
+    private var currentKey: String? = null
+    private var currentDurationMs = 0L
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = syncFrom(player)
+
+        override fun onTracksChanged(tracks: Tracks) = onTracks(tracks)
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = onNewItem(mediaItem)
 
         override fun onPlayerError(error: PlaybackException) {
             val p = _player.value ?: return
@@ -117,20 +163,37 @@ class PlayerViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch { settings.settings.collect(::applySettings) }
+    }
+
+    private fun applySettings(prefs: Settings) {
+        rememberBrightness = prefs.rememberBrightness
+        seekWhileDragging = prefs.seekWhileDragging
+        rememberSpeed = prefs.rememberSpeed
+        defaultSpeed = prefs.defaultSpeed
+        keepBoost = prefs.keepBoost
+        _state.update {
+            it.copy(
+                seekStepSec = prefs.seekStepSec,
+                unlockOnLongPress = prefs.unlockMode == UnlockMode.LONG_PRESS,
+                subtitleStyle = SubtitleStyle(prefs.subtitleSize, prefs.subtitleColor, prefs.subtitleEdge, prefs.subtitleBackground),
+            )
+        }
     }
 
     private suspend fun start() {
         try {
             val prefs = settings.settings.first()
-            rememberBrightness = prefs.rememberBrightness
-            seekWhileDragging = prefs.seekWhileDragging
+            applySettings(prefs)
             _state.update {
                 it.copy(
                     decoderMode = prefs.decoderMode,
                     // lastBrightness is -1 until the user has set one; then there is nothing to restore.
                     restoredBrightness = prefs.lastBrightness.takeIf { v -> prefs.rememberBrightness && v >= 0f },
+                    volumeLevel = volume.currentFraction(),
                 )
             }
+            subtitleFiles.clear()
 
             val request = buildRequest(prefs.videoSort) ?: return fail(PlayerError.FileUnreadable)
             val controller = connection.connect()
@@ -139,7 +202,13 @@ class PlayerViewModel @Inject constructor(
             // Track selection lives in the service player and survives screens: undo "audio only" from a prior video.
             controller.trackSelectionParameters = controller.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .clearOverrides()
                 .build()
+            // Speed resets on each new video unless "Remember speed" is on (§5.3.3).
+            val speed = if (prefs.rememberSpeed) prefs.defaultSpeed else 1f
+            controller.playbackParameters = PlaybackParameters(speed, 1f)
+            _state.update { it.copy(speed = speed) }
 
             val startPosition = decideStartPosition(request, prefs.resumeBehavior)
             controller.setMediaItems(request.queue.map(::toMediaItem), request.startIndex, startPosition.positionMs)
@@ -152,6 +221,8 @@ class PlayerViewModel @Inject constructor(
                 controller.play()
                 startPosition.resumedFromMs?.let { _effects.send(PlayerEffect.Resumed(it)) }
             }
+            onNewItem(controller.currentMediaItem)
+            attachSidecars(request.start)
             syncFrom(controller)
             scheduleHide()
         } catch (e: CancellationException) {
@@ -163,7 +234,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun fail(error: PlayerError) = _state.update { it.copy(isLoading = false, error = error) }
 
-    private suspend fun buildRequest(videoSort: dev.blackout.player.domain.model.VideoSort): PlaybackRequest? {
+    private suspend fun buildRequest(videoSort: VideoSort): PlaybackRequest? {
         val all = library.observeVideos().first()
         val externalUri = route.externalUri
         if (externalUri == null) {
@@ -192,7 +263,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun toMediaItem(entry: dev.blackout.player.domain.model.QueueEntry): MediaItem {
+    private fun toMediaItem(entry: QueueEntry): MediaItem {
         val uri = Uri.parse(entry.uri)
         return MediaItem.Builder()
             .setMediaId(entry.mediaKey)
@@ -204,6 +275,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun syncFrom(p: Player) {
         val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        currentDurationMs = duration
         _state.update {
             it.copy(
                 isLoading = p.playbackState == Player.STATE_BUFFERING && it.error == null,
@@ -217,13 +289,79 @@ class PlayerViewModel @Inject constructor(
                 hasNext = p.hasNextMediaItem(),
                 videoWidth = p.videoSize.width,
                 videoHeight = p.videoSize.height,
+                speed = p.playbackParameters.speed,
                 // A successful state clears a previous error (e.g. after switching decoder).
                 error = if (p.playerError == null && p.playbackState != Player.STATE_IDLE) null else it.error,
-                controlsVisible = if (p.playbackState == Player.STATE_ENDED) true else it.controlsVisible,
+                controlsVisible = if (p.playbackState == Player.STATE_ENDED && !it.locked) true else it.controlsVisible,
             )
         }
         if (p.isPlaying) scheduleHide()
     }
+
+    // ---------------- new media item: reset per-video state, restore saved choices ----------------
+
+    private fun onNewItem(item: MediaItem?) {
+        val key = item?.mediaId ?: return
+        if (key == currentKey) return
+        currentKey = key
+        choicesAppliedFor = null
+        loadedSubtitles.clear()
+        subtitleDelayJob?.cancel()
+        _state.update { it.copy(subtitleDelayMs = 0L, subtitleDelaySupported = false, zoom = ZoomValues()) }
+        if (!rememberSpeed) _player.value?.let { it.playbackParameters = PlaybackParameters(1f, 1f) }
+    }
+
+    private fun onTracks(tracks: Tracks) {
+        val audio = TrackMapper.audio(tracks)
+        val subs = TrackMapper.subtitles(tracks)
+        val selectedSub = subs.firstOrNull { it.selected }
+        _state.update {
+            it.copy(
+                audioTracks = audio,
+                subtitleTracks = subs,
+                subtitlesOff = selectedSub == null,
+                subtitleDelaySupported = selectedSub?.external == true,
+            )
+        }
+        val key = currentKey ?: return
+        if (choicesAppliedFor != key && tracks.groups.isNotEmpty()) {
+            choicesAppliedFor = key
+            viewModelScope.launch { restoreChoices(key, tracks) }
+        }
+    }
+
+    /** Re-applies the audio/subtitle choice saved for this video (§5.3.1, §5.5). Embedded tracks only. */
+    private suspend fun restoreChoices(key: String, tracks: Tracks) {
+        val choices = progress.getChoices(key) ?: return
+        val p = _player.value ?: return
+        var params = p.trackSelectionParameters
+        choices.audioTrackId?.let { id ->
+            val audio = TrackMapper.audio(tracks)
+            val embedded = audio.filterNot { it.external }
+            TrackIds.find(embedded.map { it.language }, id)?.let { i ->
+                params = TrackMapper.select(params, tracks, C.TRACK_TYPE_AUDIO, embedded[i])
+            }
+        }
+        when (val id = choices.subtitleTrackId) {
+            null -> Unit
+            TrackIds.OFF -> params = TrackMapper.select(params, tracks, C.TRACK_TYPE_TEXT, null)
+            else -> {
+                val embedded = TrackMapper.subtitles(tracks).filterNot { it.external }
+                TrackIds.find(embedded.map { it.language }, id)?.let { i ->
+                    params = TrackMapper.select(params, tracks, C.TRACK_TYPE_TEXT, embedded[i])
+                }
+            }
+        }
+        if (params != p.trackSelectionParameters) p.trackSelectionParameters = params
+    }
+
+    private fun saveChoices(transform: (TrackChoices) -> TrackChoices) {
+        val key = currentKey ?: return
+        val duration = currentDurationMs
+        appScope.launch { progress.updateChoices(key, duration, transform) }
+    }
+
+    // ---------------- actions ----------------
 
     fun onAction(action: PlayerAction) {
         val p = _player.value
@@ -243,9 +381,7 @@ class PlayerViewModel @Inject constructor(
                 showControls()
             }
             is PlayerAction.SeekBy -> p?.let {
-                val target = (it.currentPosition + action.deltaMs).coerceIn(0L, _state.value.durationMs.takeIf { d -> d > 0 } ?: Long.MAX_VALUE)
-                it.seekTo(target)
-                _state.update { s -> s.copy(positionMs = target) }
+                seekBy(it, action.deltaMs)
                 showControls()
             }
             is PlayerAction.SeekTo -> p?.let {
@@ -256,10 +392,6 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.Dragging -> {
                 dragging = action.active
                 if (action.active) hideJob?.cancel() else scheduleHide()
-            }
-            is PlayerAction.SheetOpen -> {
-                sheetOpen = action.open
-                if (action.open) hideJob?.cancel() else scheduleHide()
             }
             is PlayerAction.SetDecoder -> setDecoder(action.mode, persist = true)
             PlayerAction.TrySoftwareDecoder -> setDecoder(DecoderMode.SOFTWARE_PREFERRED, persist = false)
@@ -274,20 +406,267 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.StartOver -> p?.seekTo(0)
             PlayerAction.ResumeFromPrompt -> resolvePrompt(resume = true)
             PlayerAction.DeclineResumePrompt -> resolvePrompt(resume = false)
-            is PlayerAction.BrightnessGesture -> showLevel(LevelKind.BRIGHTNESS, action.fraction)
-            is PlayerAction.VolumeGesture -> showLevel(LevelKind.VOLUME, action.fraction)
+            is PlayerAction.BrightnessGesture -> showLevel(LevelKind.BRIGHTNESS, BrightnessMath.percent(action.fraction))
+            is PlayerAction.VolumeGesture -> setVolumeLevel(action.level)
             PlayerAction.LevelGestureEnded -> scheduleIndicatorHide()
             is PlayerAction.ScrubChanged -> onScrubChanged(action.targetMs, action.deltaMs)
-            is PlayerAction.ScrubCommit -> onScrubCommit(action.targetMs)
+            is PlayerAction.ScrubCommit -> onScrubEnd(commitTo = action.targetMs)
             PlayerAction.ScrubCancelled -> onScrubEnd(commitTo = null)
             // Fired while the screen is closing, when viewModelScope is about to be cancelled: write from the app scope.
             is PlayerAction.PersistBrightness -> if (rememberBrightness) {
                 appScope.launch { settings.setLastBrightness(action.fraction) }
             }
+            is PlayerAction.DoubleTap -> onDoubleTap(action.zone, action.count)
+            is PlayerAction.ZoomChanged -> _state.update { it.copy(zoom = action.zoom) }
+            is PlayerAction.Pinching -> _state.update { it.copy(pinching = action.active) }
+            PlayerAction.ResetZoom -> _state.update { it.copy(zoom = ZoomValues()) }
+            PlayerAction.CycleAspect -> cycleAspect()
+            PlayerAction.Lock -> {
+                hideJob?.cancel()
+                _state.update { it.copy(locked = true, controlsVisible = false, sheet = null) }
+                showUnlock()
+            }
+            PlayerAction.Unlock -> {
+                unlockHideJob?.cancel()
+                _state.update { it.copy(locked = false, unlockVisible = false) }
+                showControls()
+            }
+            PlayerAction.LockedTouch -> showUnlock()
+            PlayerAction.ToggleRotation -> _state.update {
+                // First press flips away from the video's natural orientation; the next one returns to automatic.
+                val natural = it.videoWidth >= it.videoHeight
+                it.copy(forcedLandscape = if (it.forcedLandscape == null) !natural else null)
+            }
+            is PlayerAction.OpenSheet -> {
+                _state.update { it.copy(sheet = action.sheet) }
+                if (action.sheet == null) scheduleHide() else hideJob?.cancel()
+            }
+            is PlayerAction.SetSpeed -> setSpeed(action.speed)
+            is PlayerAction.SelectAudio -> selectTrack(C.TRACK_TYPE_AUDIO, action.option)
+            is PlayerAction.SelectSubtitle -> selectTrack(C.TRACK_TYPE_TEXT, action.option)
+            is PlayerAction.AddSubtitleFile -> viewModelScope.launch { addSubtitle(action.uri) }
+            is PlayerAction.AdjustSubtitleDelay -> setSubtitleDelay(_state.value.subtitleDelayMs + action.deltaMs)
+            PlayerAction.ResetSubtitleDelay -> setSubtitleDelay(0L)
+            is PlayerAction.SetSubtitleStyle -> setSubtitleStyle(action.style)
+            is PlayerAction.VolumeKey -> {
+                val step = volume.stepFraction()
+                setVolumeLevel(_state.value.volumeLevel + if (action.up) step else -step)
+                scheduleIndicatorHide()
+            }
         }
     }
 
-    /** Preview pill follows the finger; nothing is seeked until release (the "seek while dragging" setting is off). */
+    private fun seekBy(p: Player, deltaMs: Long) {
+        val duration = _state.value.durationMs.takeIf { d -> d > 0 } ?: Long.MAX_VALUE
+        val target = (p.currentPosition + deltaMs).coerceIn(0L, duration)
+        p.seekTo(target)
+        _state.update { s -> s.copy(positionMs = target) }
+    }
+
+    /** Left/right zone seeks by the step, accumulating while taps keep coming (§5.2.5); the centre toggles play. */
+    private fun onDoubleTap(zone: TapZone, count: Int) {
+        val p = _player.value ?: return
+        val step = _state.value.seekStepSec
+        when (zone) {
+            TapZone.CENTER -> {
+                if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+                if (p.isPlaying) p.pause() else p.play()
+                return
+            }
+            TapZone.LEFT -> seekBy(p, -step * 1000L)
+            TapZone.RIGHT -> seekBy(p, step * 1000L)
+        }
+        doubleTapHideJob?.cancel()
+        val sign = if (zone == TapZone.LEFT) -1 else 1
+        _state.update { it.copy(doubleTap = DoubleTapState(zone, sign * step * count, ++doubleTapToken)) }
+        doubleTapHideJob = viewModelScope.launch {
+            delay(DOUBLE_TAP_HIDE_MS)
+            _state.update { it.copy(doubleTap = null) }
+        }
+    }
+
+    private fun cycleAspect() {
+        val next = _state.value.aspectMode.next()
+        // Changing the aspect mode resets zoom to 1.0 (§5.2.6).
+        _state.update { it.copy(aspectMode = next, aspectLabel = next, zoom = ZoomValues()) }
+        aspectLabelJob?.cancel()
+        aspectLabelJob = viewModelScope.launch {
+            delay(ASPECT_LABEL_MS)
+            _state.update { it.copy(aspectLabel = null) }
+        }
+        showControls()
+    }
+
+    private fun showUnlock() {
+        unlockHideJob?.cancel()
+        _state.update { it.copy(unlockVisible = true) }
+        unlockHideJob = viewModelScope.launch {
+            delay(UNLOCK_HIDE_MS)
+            _state.update { it.copy(unlockVisible = false) }
+        }
+    }
+
+    // ---------------- volume + boost ----------------
+
+    /** One continuous level 0..2: up to 1 drives the media stream, above it the `LoudnessEnhancer` (§5.2.3). */
+    private fun setVolumeLevel(requested: Float) {
+        val max = if (_state.value.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f
+        val level = requested.coerceIn(0f, max)
+        val reached = volume.setFraction(AudioBoostMath.streamFraction(level)) / 100f
+        // Boost only once the stream really is at max; the device may refuse volume changes (Do Not Disturb).
+        val effective = if (level > 1f && reached >= 1f) level else reached
+        _state.update { it.copy(volumeLevel = effective) }
+        showLevel(LevelKind.VOLUME, AudioBoostMath.percent(effective))
+        viewModelScope.launch {
+            val ok = connection.setAudioBoost(AudioBoostMath.gainMb(effective))
+            if (!ok && effective > 1f) {
+                // The OEM refused the effect: clamp at 100% and say so once (§5.2.3).
+                _state.update { it.copy(boostAvailable = false, volumeLevel = 1f) }
+                showLevel(LevelKind.VOLUME, 100)
+                if (!boostWarned) {
+                    boostWarned = true
+                    _effects.send(PlayerEffect.BoostUnavailable)
+                }
+            }
+        }
+    }
+
+    // ---------------- speed ----------------
+
+    private fun setSpeed(speed: Float) {
+        val s = (speed * 20).roundToInt() / 20f // 0.05 steps
+        val clamped = s.coerceIn(MIN_SPEED, MAX_SPEED)
+        _player.value?.playbackParameters = PlaybackParameters(clamped, 1f) // pitch kept (Sonic time-stretch)
+        _state.update { it.copy(speed = clamped) }
+        if (rememberSpeed) viewModelScope.launch { settings.setDefaultSpeed(clamped) }
+    }
+
+    // ---------------- tracks ----------------
+
+    private fun selectTrack(type: Int, option: TrackOption?) {
+        val p = _player.value ?: return
+        p.trackSelectionParameters = TrackMapper.select(p.trackSelectionParameters, p.currentTracks, type, option)
+        if (type == C.TRACK_TYPE_AUDIO && option != null) {
+            option.language?.let { lang -> viewModelScope.launch { settings.setPreferredAudioLang(lang) } }
+            if (!option.external) saveChoices { it.copy(audioTrackId = option.id) }
+        }
+        if (type == C.TRACK_TYPE_TEXT) {
+            // External files are session-only (their URI grant does not survive), so only embedded ids or "off" persist.
+            when {
+                option == null -> saveChoices { it.copy(subtitleTrackId = TrackIds.OFF) }
+                !option.external -> saveChoices { it.copy(subtitleTrackId = option.id) }
+            }
+            _state.update {
+                it.copy(subtitlesOff = option == null, subtitleDelaySupported = option?.external == true)
+            }
+        }
+    }
+
+    // ---------------- external subtitles ----------------
+
+    private suspend fun addSubtitle(uri: Uri) {
+        val id = "${TrackMapper.EXTERNAL_ID_PREFIX}${nextSubtitleId++}"
+        when (val result = subtitleFiles.load(uri, id)) {
+            SubtitleLoadResult.Unsupported -> _effects.send(PlayerEffect.SubtitleUnsupported)
+            SubtitleLoadResult.Failed -> _effects.send(PlayerEffect.SubtitleLoadFailed)
+            is SubtitleLoadResult.Ok -> {
+                loadedSubtitles[result.subtitle.id] = result.subtitle
+                reattachSubtitles(selectId = result.subtitle.id, delayMs = 0L)
+                _state.update { it.copy(subtitleDelayMs = 0L, subtitleDelaySupported = true) }
+            }
+        }
+    }
+
+    /** Same-name `.srt/.vtt/.ass` next to the video, when MediaStore exposes it (often it does not). */
+    private suspend fun attachSidecars(entry: QueueEntry) {
+        val found = sidecars.find(entry.relativePath, entry.fileName)
+        if (found.isEmpty()) return
+        for (sidecar in found) {
+            val id = "${TrackMapper.EXTERNAL_ID_PREFIX}${nextSubtitleId++}"
+            (subtitleFiles.load(sidecar.uri, id) as? SubtitleLoadResult.Ok)?.let { loadedSubtitles[id] = it.subtitle }
+        }
+        if (loadedSubtitles.isNotEmpty()) reattachSubtitles(selectId = null, delayMs = 0L)
+    }
+
+    /**
+     * Re-attaches every sideloaded file to the current item, the selected one shifted by [delayMs], preserving position
+     * and play state (§5.3.2). Media3 needs the item replaced to pick up new subtitle configurations.
+     */
+    private suspend fun reattachSubtitles(selectId: String?, delayMs: Long) {
+        val p = _player.value ?: return
+        val item = p.currentMediaItem ?: return
+        val configs = loadedSubtitles.values.map { sub ->
+            val file = if (sub.id == selectId) subtitleFiles.shifted(sub, delayMs) else sub.baseFile
+            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+                .setMimeType(sub.format.mimeType)
+                .setId(sub.id)
+                .setLabel(sub.displayName)
+                .setSelectionFlags(if (sub.id == selectId) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        }
+        val extras = Bundle(item.requestMetadata.extras ?: Bundle.EMPTY).also { SubtitleExtras.write(it, configs) }
+        val updated = item.buildUpon()
+            .setSubtitleConfigurations(configs)
+            .setRequestMetadata(item.requestMetadata.buildUpon().setExtras(extras).build())
+            .build()
+        val position = p.currentPosition
+        val playWhenReady = p.playWhenReady
+        val index = p.currentMediaItemIndex
+        p.replaceMediaItem(index, updated)
+        p.seekTo(index, position)
+        p.playWhenReady = playWhenReady
+        if (selectId != null) {
+            // Select the file once the new tracks arrive.
+            pendingSubtitleSelection = selectId
+        }
+    }
+
+    private var pendingSubtitleSelection: String? = null
+        set(value) {
+            field = value
+            if (value != null) viewModelScope.launch { awaitAndSelect(value) }
+        }
+
+    private suspend fun awaitAndSelect(id: String) {
+        repeat(SELECT_RETRIES) {
+            val p = _player.value ?: return
+            val option = TrackMapper.subtitles(p.currentTracks).firstOrNull { it.id == id }
+            if (option != null) {
+                selectTrack(C.TRACK_TYPE_TEXT, option)
+                if (pendingSubtitleSelection == id) pendingSubtitleSelection = null
+                return
+            }
+            delay(SELECT_RETRY_MS)
+        }
+    }
+
+    /** Delay in 0.1 s steps within ±30 s, applied to the selected external file only (§5.3.2). Debounced 300 ms. */
+    private fun setSubtitleDelay(requestedMs: Long) {
+        val selected = _state.value.subtitleTracks.firstOrNull { it.selected && it.external } ?: return
+        val delayMs = (requestedMs / DELAY_STEP_MS * DELAY_STEP_MS).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+        _state.update { it.copy(subtitleDelayMs = delayMs) }
+        subtitleDelayJob?.cancel()
+        subtitleDelayJob = viewModelScope.launch {
+            delay(DELAY_DEBOUNCE_MS)
+            reattachSubtitles(selectId = selected.id, delayMs = delayMs)
+            saveChoices { it.copy(subtitleDelayMs = delayMs) }
+        }
+    }
+
+    private fun setSubtitleStyle(style: SubtitleStyle) {
+        val clamped = style.copy(scale = style.scale.coerceIn(MIN_SUB_SCALE, MAX_SUB_SCALE), background = style.background.coerceIn(0f, 1f))
+        _state.update { it.copy(subtitleStyle = clamped) }
+        viewModelScope.launch {
+            settings.setSubtitleSize(clamped.scale)
+            settings.setSubtitleColor(clamped.color)
+            settings.setSubtitleEdge(clamped.edge)
+            settings.setSubtitleBackground(clamped.background)
+        }
+    }
+
+    // ---------------- scrub ----------------
+
+    /** Preview pill follows the finger; with "Preview while scrubbing" the picture follows too (100 ms throttle). */
     private fun onScrubChanged(targetMs: Long, deltaMs: Long) {
         scrubHideJob?.cancel()
         seekModeResetJob?.cancel()
@@ -305,15 +684,12 @@ class PlayerViewModel @Inject constructor(
                 p.pause()
             }
         }
-        // Live preview: the frame follows the finger, at most one seek per 100 ms.
         if (seekWhileDragging && p != null && seekThrottle.shouldSeek(System.nanoTime() / NANOS_PER_MS)) {
             p.seekTo(targetMs)
             liveSeeked = true
         }
         _state.update { it.copy(scrub = ScrubState(targetMs, deltaMs), positionMs = targetMs) }
     }
-
-    private fun onScrubCommit(targetMs: Long) = onScrubEnd(commitTo = targetMs)
 
     /** On release: exact seek for frame accuracy, then back to DEFAULT; the pill lingers 600 ms (§5.2.4). */
     private fun onScrubEnd(commitTo: Long?) {
@@ -323,7 +699,6 @@ class PlayerViewModel @Inject constructor(
             viewModelScope.launch {
                 connection.setSeekMode(SeekMode.EXACT)
                 p.seekTo(commitTo)
-                // Restore DEFAULT once the seek has been issued; the next scrub switches it again anyway.
                 seekModeResetJob = launch {
                     delay(SEEK_MODE_RESET_MS)
                     connection.setSeekMode(SeekMode.DEFAULT)
@@ -347,9 +722,10 @@ class PlayerViewModel @Inject constructor(
         scheduleHide()
     }
 
-    private fun showLevel(kind: LevelKind, fraction: Float) {
+    // ---------------- indicators, prompt, decoder, controls ----------------
+
+    private fun showLevel(kind: LevelKind, percent: Int) {
         indicatorHideJob?.cancel()
-        val percent = BrightnessMath.percent(fraction)
         _state.update {
             it.copy(
                 levelIndicator = LevelIndicatorState(kind, percent),
@@ -388,6 +764,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun showControls() {
+        if (_state.value.locked) return
         _state.update { it.copy(controlsVisible = true) }
         scheduleHide()
     }
@@ -397,22 +774,29 @@ class PlayerViewModel @Inject constructor(
         _state.update { it.copy(controlsVisible = false) }
     }
 
-    /** Auto-hide after 3.5 s; never while dragging, with a sheet/prompt open, paused, or on error. */
+    /** Auto-hide after 3.5 s; never while dragging, with a sheet/prompt open, paused, or on error (§5.2.8). */
     private fun scheduleHide() {
         hideJob?.cancel()
         hideJob = viewModelScope.launch {
             delay(AUTO_HIDE_MS)
             val s = _state.value
-            if (!dragging && !sheetOpen && s.isPlaying && s.error == null && s.resumePromptMs == null) {
+            if (!dragging && s.sheet == null && s.isPlaying && s.error == null && s.resumePromptMs == null) {
                 _state.update { it.copy(controlsVisible = false) }
             }
         }
     }
 
     override fun onCleared() {
+        // Boost resets when leaving the player unless "Keep boost" is on (§5.2.3); the volume level itself stays.
+        val resetBoost = !keepBoost && _state.value.volumeLevel > 1f
         _player.value?.removeListener(listener)
         _player.value = null
-        connection.release()
+        // viewModelScope is gone now. MediaController calls must stay on the main thread, so use the app scope there,
+        // and disconnect only after the boost reset has been answered.
+        appScope.launch(dispatchers.main) {
+            if (resetBoost) connection.setAudioBoost(0)
+            connection.release()
+        }
         super.onCleared()
     }
 
@@ -425,5 +809,17 @@ class PlayerViewModel @Inject constructor(
         const val LIVE_SEEK_INTERVAL_MS = 100L
         const val NANOS_PER_MS = 1_000_000L
         const val SEEK_MODE_RESET_MS = 1_000L
+        const val DOUBLE_TAP_HIDE_MS = 700L
+        const val ASPECT_LABEL_MS = 1_000L
+        const val UNLOCK_HIDE_MS = 3_000L
+        const val MIN_SPEED = 0.5f
+        const val MAX_SPEED = 3f
+        const val DELAY_STEP_MS = 100L
+        const val MAX_DELAY_MS = 30_000L
+        const val DELAY_DEBOUNCE_MS = 300L
+        const val MIN_SUB_SCALE = 0.5f
+        const val MAX_SUB_SCALE = 3f
+        const val SELECT_RETRIES = 20
+        const val SELECT_RETRY_MS = 150L
     }
 }

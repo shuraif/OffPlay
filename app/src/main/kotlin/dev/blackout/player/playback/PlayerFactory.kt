@@ -7,6 +7,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import dev.blackout.player.data.settings.DecoderMode
 
@@ -28,7 +29,10 @@ object PlayerFactory {
                 if (mode == DecoderMode.SOFTWARE_PREFERRED) softwareFirstSelector else MediaCodecSelector.DEFAULT,
             )
 
-        return ExoPlayer.Builder(context, renderersFactory)
+        // A truncated MKV would fail outright; play what exists instead (see TruncationAwareExtractorsFactory).
+        val mediaSourceFactory = DefaultMediaSourceFactory(context, TruncationAwareExtractorsFactory(context.contentResolver))
+
+        return ExoPlayer.Builder(context, renderersFactory, mediaSourceFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
