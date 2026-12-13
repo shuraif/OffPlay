@@ -27,6 +27,8 @@ data class PlayerUiState(
     val controlsVisible: Boolean = true,
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
+    /** Rotation (90 or 270) the decoder left unapplied; the picture is turned by the UI. 0 when none. */
+    val unappliedRotation: Int = 0,
     val decoderMode: DecoderMode = DecoderMode.HARDWARE_FIRST,
     val error: PlayerError? = null,
     val audioOnlyAvailable: Boolean = false,
