@@ -219,4 +219,31 @@
     <string name="partial_title">File is incomplete</string>
     <string name="partial_message">This file is partial or corrupted: only %1$d%% of it was saved (%2$s of %3$s). It will play from the start but stop early, and seeking may not work.</string>
     <string name="partial_play_anyway">Play anyway</string>
+
+    <!-- Background audio -->
+    <string name="player_play_as_audio">Play as audio</string>
+
+    <!-- Settings groups -->
+    <string name="settings_group_playback">Playback</string>
+    <string name="settings_group_audio">Audio</string>
+    <string name="settings_group_gestures">Gestures and controls</string>
+    <string name="settings_group_library">Library</string>
+    <string name="settings_remember_speed">Remember playback speed</string>
+    <string name="settings_remember_speed_desc">Use the last speed for every video instead of 1.0x.</string>
+    <string name="settings_keep_boost">Keep volume boost</string>
+    <string name="settings_keep_boost_desc">Keep the boost above 100% after you leave the player.</string>
+    <string name="settings_seek_step">Seek step</string>
+    <string name="settings_seconds">%d seconds</string>
+    <string name="settings_remember_brightness">Remember brightness</string>
+    <string name="settings_remember_brightness_desc">Restore the brightness you set by swiping, on the next video.</string>
+    <string name="settings_unlock">Unlock the screen with</string>
+    <string name="unlock_tap">Tap</string>
+    <string name="unlock_long_press">Long press</string>
+    <string name="settings_background_play">Background play</string>
+    <string name="background_off">Off</string>
+    <string name="background_off_desc">Pause when you leave the player.</string>
+    <string name="background_audio">Audio only</string>
+    <string name="background_audio_desc">Keep the sound playing when you leave the app or turn off the screen.</string>
+    <string name="background_screen_off">Audio when screen is off</string>
+    <string name="background_screen_off_desc">Keep the sound playing only when the screen turns off.</string>
 </resources>

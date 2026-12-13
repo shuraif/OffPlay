@@ -1,46 +1,48 @@
 package dev.blackout.player.feature.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.ui.graphics.Color
-import dev.blackout.player.ui.theme.OnBlackMuted
-import dev.blackout.player.ui.theme.Surface1
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FiberNew
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.blackout.player.R
+import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
+import dev.blackout.player.data.settings.UnlockMode
 import dev.blackout.player.domain.model.NewVideoPolicy
 import dev.blackout.player.feature.player.sheets.labelRes
-import dev.blackout.player.ui.components.BlackDivider
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.components.BlackTopBar
-import dev.blackout.player.ui.components.SectionHeader
-import dev.blackout.player.ui.theme.Accent
-import dev.blackout.player.ui.theme.Divider
-import dev.blackout.player.ui.theme.OnBlack
+import dev.blackout.player.ui.components.SettingsChoiceDialog
+import dev.blackout.player.ui.components.SettingsChoiceRow
+import dev.blackout.player.ui.components.SettingsGroup
+import dev.blackout.player.ui.components.SettingsRowDivider
+import dev.blackout.player.ui.components.SettingsSwitchRow
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -48,80 +50,171 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
     SettingsScreen(state, viewModel::onAction, onBack)
 }
 
+/** Which choice dialog is open. Ephemeral UI state, so it lives here, not in the ViewModel (§1.1). */
+private enum class Picker { DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, NEW_BADGE }
+
+/** Settings grouped by what they affect: Playback, Audio, Gestures & controls, Library (CLAUDE.md §5.5). */
 @Composable
 fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, onBack: () -> Unit) {
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+
     BlackScaffold(topBar = { BlackTopBar(stringResource(R.string.settings_title), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            SectionHeader(stringResource(R.string.settings_decoder))
-            DecoderMode.entries.forEach { mode ->
-                Choice(stringResource(mode.labelRes()), mode == state.decoderMode) { onAction(SettingsAction.SetDecoder(mode)) }
+            SettingsGroup(stringResource(R.string.settings_group_playback)) {
+                SettingsChoiceRow(Icons.Filled.Memory, stringResource(R.string.settings_decoder), stringResource(state.decoderMode.labelRes())) {
+                    picker = Picker.DECODER
+                }
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.History, stringResource(R.string.settings_resume), stringResource(state.resumeBehavior.labelRes())) {
+                    picker = Picker.RESUME
+                }
+                SettingsRowDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Filled.Speed,
+                    title = stringResource(R.string.settings_remember_speed),
+                    summary = stringResource(R.string.settings_remember_speed_desc),
+                    checked = state.rememberSpeed,
+                    onCheckedChange = { onAction(SettingsAction.SetRememberSpeed(it)) },
+                )
             }
-            BlackDivider()
-            SectionHeader(stringResource(R.string.settings_resume))
-            ResumeBehavior.entries.forEach { behavior ->
-                Choice(stringResource(behavior.labelRes()), behavior == state.resumeBehavior) {
-                    onAction(SettingsAction.SetResume(behavior))
+
+            SettingsGroup(stringResource(R.string.settings_group_audio)) {
+                SettingsChoiceRow(Icons.Filled.Headphones, stringResource(R.string.settings_background_play), stringResource(state.backgroundPlay.labelRes())) {
+                    picker = Picker.BACKGROUND
+                }
+                SettingsRowDivider()
+                SettingsSwitchRow(
+                    icon = Icons.AutoMirrored.Filled.VolumeUp,
+                    title = stringResource(R.string.settings_keep_boost),
+                    summary = stringResource(R.string.settings_keep_boost_desc),
+                    checked = state.keepBoost,
+                    onCheckedChange = { onAction(SettingsAction.SetKeepBoost(it)) },
+                )
+            }
+
+            SettingsGroup(stringResource(R.string.settings_group_gestures)) {
+                SettingsSwitchRow(
+                    icon = Icons.Filled.SwipeRight,
+                    title = stringResource(R.string.settings_seek_while_dragging),
+                    summary = stringResource(R.string.settings_seek_while_dragging_desc),
+                    checked = state.seekWhileDragging,
+                    onCheckedChange = { onAction(SettingsAction.SetSeekWhileDragging(it)) },
+                )
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.FastForward, stringResource(R.string.settings_seek_step), stringResource(R.string.settings_seconds, state.seekStepSec)) {
+                    picker = Picker.SEEK_STEP
+                }
+                SettingsRowDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Filled.BrightnessMedium,
+                    title = stringResource(R.string.settings_remember_brightness),
+                    summary = stringResource(R.string.settings_remember_brightness_desc),
+                    checked = state.rememberBrightness,
+                    onCheckedChange = { onAction(SettingsAction.SetRememberBrightness(it)) },
+                )
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.LockOpen, stringResource(R.string.settings_unlock), stringResource(state.unlockMode.labelRes())) {
+                    picker = Picker.UNLOCK
                 }
             }
-            BlackDivider()
-            SectionHeader(stringResource(R.string.settings_gestures))
-            ToggleRow(
-                title = stringResource(R.string.settings_seek_while_dragging),
-                summary = stringResource(R.string.settings_seek_while_dragging_desc),
-                checked = state.seekWhileDragging,
-                onCheckedChange = { onAction(SettingsAction.SetSeekWhileDragging(it)) },
-            )
-            BlackDivider()
-            SectionHeader(stringResource(R.string.settings_new_badge))
-            NewVideoPolicy.ALLOWED_WINDOWS_DAYS.forEach { days ->
-                val label = stringResource(if (days == 1) R.string.settings_new_badge_day else R.string.settings_new_badge_days, days)
-                Choice(label, days == state.newBadgeDays) { onAction(SettingsAction.SetNewBadgeDays(days)) }
+
+            SettingsGroup(stringResource(R.string.settings_group_library)) {
+                SettingsChoiceRow(Icons.Filled.FiberNew, stringResource(R.string.settings_new_badge), newBadgeLabel(state.newBadgeDays)) {
+                    picker = Picker.NEW_BADGE
+                }
             }
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
+
+    Pickers(picker, state, onAction) { picker = null }
 }
 
 @Composable
-private fun ToggleRow(title: String, summary: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = OnBlack)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
-                checkedTrackColor = Accent,
-                uncheckedThumbColor = OnBlackMuted,
-                uncheckedTrackColor = Surface1,
-                uncheckedBorderColor = Divider,
-            ),
+private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (SettingsAction) -> Unit, close: () -> Unit) {
+    val cancel = stringResource(R.string.action_cancel)
+    fun <T> pick(action: (T) -> SettingsAction): (T) -> Unit = {
+        onAction(action(it))
+        close()
+    }
+    when (picker) {
+        Picker.DECODER -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_decoder),
+            options = DecoderMode.entries.map {
+                Triple(it, stringResource(it.labelRes()), stringResource(if (it == DecoderMode.HARDWARE_FIRST) R.string.decoder_hardware_desc else R.string.decoder_software_desc))
+            },
+            selected = state.decoderMode,
+            onSelect = pick { SettingsAction.SetDecoder(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
         )
+        Picker.RESUME -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_resume),
+            options = ResumeBehavior.entries.map { Triple(it, stringResource(it.labelRes()), null) },
+            selected = state.resumeBehavior,
+            onSelect = pick { SettingsAction.SetResume(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        Picker.BACKGROUND -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_background_play),
+            options = BackgroundPlay.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
+            selected = state.backgroundPlay,
+            onSelect = pick { SettingsAction.SetBackgroundPlay(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        Picker.SEEK_STEP -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_seek_step),
+            options = SEEK_STEPS.map { Triple(it, stringResource(R.string.settings_seconds, it), null) },
+            selected = state.seekStepSec,
+            onSelect = pick { SettingsAction.SetSeekStep(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        Picker.UNLOCK -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_unlock),
+            options = UnlockMode.entries.map { Triple(it, stringResource(it.labelRes()), null) },
+            selected = state.unlockMode,
+            onSelect = pick { SettingsAction.SetUnlockMode(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        Picker.NEW_BADGE -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_new_badge),
+            options = NewVideoPolicy.ALLOWED_WINDOWS_DAYS.map { Triple(it, newBadgeLabel(it), null) },
+            selected = state.newBadgeDays,
+            onSelect = pick { SettingsAction.SetNewBadgeDays(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        null -> Unit
     }
 }
 
 @Composable
-private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = Divider))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = OnBlack, modifier = Modifier.padding(start = 16.dp))
-    }
-}
+private fun newBadgeLabel(days: Int): String =
+    stringResource(if (days == 1) R.string.settings_new_badge_day else R.string.settings_new_badge_days, days)
 
 private fun ResumeBehavior.labelRes(): Int = when (this) {
     ResumeBehavior.ASK -> R.string.resume_ask
     ResumeBehavior.AUTO -> R.string.resume_auto
     ResumeBehavior.NEVER -> R.string.resume_never
+}
+
+private fun BackgroundPlay.labelRes(): Int = when (this) {
+    BackgroundPlay.OFF -> R.string.background_off
+    BackgroundPlay.AUDIO_ONLY -> R.string.background_audio
+    BackgroundPlay.AUDIO_WHEN_SCREEN_OFF -> R.string.background_screen_off
+}
+
+private fun BackgroundPlay.descriptionRes(): Int = when (this) {
+    BackgroundPlay.OFF -> R.string.background_off_desc
+    BackgroundPlay.AUDIO_ONLY -> R.string.background_audio_desc
+    BackgroundPlay.AUDIO_WHEN_SCREEN_OFF -> R.string.background_screen_off_desc
+}
+
+private fun UnlockMode.labelRes(): Int = when (this) {
+    UnlockMode.TAP -> R.string.unlock_tap
+    UnlockMode.LONG_PRESS -> R.string.unlock_long_press
 }

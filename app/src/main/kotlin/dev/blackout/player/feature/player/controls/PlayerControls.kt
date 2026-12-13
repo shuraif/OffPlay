@@ -14,7 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Subtitles
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -52,6 +52,8 @@ import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.feature.player.PlayerAction
 import dev.blackout.player.feature.player.PlayerSheet
+import dev.blackout.player.ui.components.BlackDropdownMenu
+import dev.blackout.player.ui.components.BlackMenuItem
 import dev.blackout.player.feature.player.PlayerUiState
 import dev.blackout.player.feature.player.sheets.formatSpeed
 import dev.blackout.player.ui.theme.Accent
@@ -59,7 +61,6 @@ import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
 
 private val ControlSize = 48.dp
-private const val SEEK_STEP_SEC = 10
 
 /** Basic MX-style overlay: back/title/overflow on top, transport and seek bar at the bottom. */
 @Composable
@@ -145,8 +146,25 @@ private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, on
         IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SUBTITLES)) }, Modifier.size(ControlSize)) {
             Icon(Icons.Filled.Subtitles, stringResource(R.string.subtitles_title), tint = OnBlack)
         }
-        IconButton(onClick = onOpenMenu, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            fun setMenu(open: Boolean) {
+                menu = open
+                onAction(PlayerAction.MenuOpen(open))
+            }
+            IconButton(onClick = { setMenu(true) }, Modifier.size(ControlSize)) {
+                Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
+            }
+            BlackDropdownMenu(expanded = menu, onDismiss = { setMenu(false) }) {
+                BlackMenuItem(stringResource(R.string.player_play_as_audio), onClick = {
+                    setMenu(false)
+                    onAction(PlayerAction.PlayAsAudio)
+                })
+                BlackMenuItem(stringResource(R.string.decoder_title), onClick = {
+                    setMenu(false)
+                    onOpenMenu()
+                })
+            }
         }
     }
 }
@@ -202,8 +220,9 @@ private fun TimeText(ms: Long) {
 private fun Transport(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         ControlButton(Icons.Filled.SkipPrevious, R.string.player_previous, enabled = true) { onAction(PlayerAction.Previous) }
-        ControlButton(Icons.Filled.Replay10, R.string.player_rewind, SEEK_STEP_SEC) {
-            onAction(PlayerAction.SeekBy(-SEEK_STEP_SEC * 1000L))
+        val step = state.seekStepSec
+        ControlButton(Icons.Filled.FastRewind, R.string.player_rewind, step) {
+            onAction(PlayerAction.SeekBy(-step * 1000L))
         }
         val (icon, label) = when {
             state.isEnded -> Icons.Filled.Replay to R.string.player_replay
@@ -213,8 +232,8 @@ private fun Transport(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
         IconButton(onClick = { onAction(PlayerAction.TogglePlay) }, Modifier.size(64.dp)) {
             Icon(icon, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp))
         }
-        ControlButton(Icons.Filled.Forward10, R.string.player_forward, SEEK_STEP_SEC) {
-            onAction(PlayerAction.SeekBy(SEEK_STEP_SEC * 1000L))
+        ControlButton(Icons.Filled.FastForward, R.string.player_forward, step) {
+            onAction(PlayerAction.SeekBy(step * 1000L))
         }
         ControlButton(Icons.Filled.SkipNext, R.string.player_next, enabled = state.hasNext) { onAction(PlayerAction.Next) }
     }

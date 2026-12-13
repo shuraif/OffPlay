@@ -18,6 +18,7 @@ import dev.blackout.player.core.common.DispatcherProvider
 import dev.blackout.player.core.di.ApplicationScope
 import dev.blackout.player.data.media.ExternalMediaResolver
 import dev.blackout.player.data.media.SubtitleSidecarFinder
+import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
 import dev.blackout.player.data.settings.Settings
@@ -42,6 +43,7 @@ import dev.blackout.player.feature.player.gesture.TapZone
 import dev.blackout.player.feature.player.gesture.ZoomValues
 import dev.blackout.player.navigation.PlayerRoute
 import dev.blackout.player.playback.AudioBoostMath
+import dev.blackout.player.playback.BackgroundPolicy
 import dev.blackout.player.playback.PartialFileDetector
 import dev.blackout.player.playback.PlayerConnection
 import dev.blackout.player.playback.PlayerError
@@ -121,6 +123,12 @@ class PlayerViewModel @Inject constructor(
     private var keepBoost = false
     private var boostWarned = false
     private var doubleTapToken = 0L
+    private var backgroundPlay = BackgroundPlay.OFF
+    /** "Play as audio" was chosen: keep playing in the background whatever the setting says. */
+    private var playAsAudioRequested = false
+    /** Video was turned off because the app went to the background; turn it back on when it returns. */
+    private var videoDisabledForBackground = false
+    private var menuOpen = false
 
     /** Sideloaded subtitle files for the current media item, by external id (`ext:N`). */
     private val loadedSubtitles = LinkedHashMap<String, LoadedSubtitle>()
@@ -174,6 +182,7 @@ class PlayerViewModel @Inject constructor(
         rememberSpeed = prefs.rememberSpeed
         defaultSpeed = prefs.defaultSpeed
         keepBoost = prefs.keepBoost
+        backgroundPlay = prefs.backgroundPlay
         _state.update {
             it.copy(
                 seekStepSec = prefs.seekStepSec,
@@ -480,12 +489,58 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.ResetSubtitleDelay -> setSubtitleDelay(0L)
             is PlayerAction.SetSubtitleStyle -> setSubtitleStyle(action.style)
             PlayerAction.PlayPartialAnyway -> playPartialAnyway()
+            PlayerAction.PlayAsAudio -> playAsAudio()
+            is PlayerAction.AppBackgrounded -> onBackgrounded(action.screenOff)
+            PlayerAction.AppForegrounded -> onForegrounded()
+            is PlayerAction.MenuOpen -> {
+                menuOpen = action.open
+                if (action.open) hideJob?.cancel() else scheduleHide()
+            }
             is PlayerAction.VolumeKey -> {
                 val step = volume.stepFraction()
                 setVolumeLevel(_state.value.volumeLevel + if (action.up) step else -step)
                 scheduleIndicatorHide()
             }
         }
+    }
+
+    // ---------------- background audio (§5.3.5) ----------------
+
+    private fun playAsAudio() {
+        val p = _player.value ?: return
+        playAsAudioRequested = true
+        if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+        p.play()
+        viewModelScope.launch { _effects.send(PlayerEffect.MoveToBackground) }
+    }
+
+    /**
+     * The player left the screen. Off pauses; Audio only keeps the sound; Audio when screen is off keeps it only when
+     * the screen turned off (not when the user went to another app). While sound continues, the video track is turned
+     * off to save battery and GPU, and the system media notification gives play/pause from outside the app.
+     */
+    private fun onBackgrounded(screenOff: Boolean) {
+        val p = _player.value ?: return
+        if (pendingRequest != null || _state.value.error != null) return // nothing is playing yet
+        val keepPlaying = BackgroundPolicy.keepPlaying(backgroundPlay, playAsAudioRequested, screenOff)
+        if (!keepPlaying) {
+            p.pause()
+            return
+        }
+        val params = p.trackSelectionParameters
+        // "Play audio only" after a decoder error already turned video off: leave that alone and do not undo it later.
+        if (C.TRACK_TYPE_VIDEO !in params.disabledTrackTypes) {
+            p.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
+            videoDisabledForBackground = true
+        }
+    }
+
+    private fun onForegrounded() {
+        playAsAudioRequested = false
+        if (!videoDisabledForBackground) return
+        videoDisabledForBackground = false
+        val p = _player.value ?: return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
     }
 
     private fun seekBy(p: Player, deltaMs: Long) {
@@ -812,7 +867,7 @@ class PlayerViewModel @Inject constructor(
         hideJob = viewModelScope.launch {
             delay(AUTO_HIDE_MS)
             val s = _state.value
-            if (!dragging && s.sheet == null && s.isPlaying && s.error == null && s.resumePromptMs == null) {
+            if (!dragging && !menuOpen && s.sheet == null && s.isPlaying && s.error == null && s.resumePromptMs == null) {
                 _state.update { it.copy(controlsVisible = false) }
             }
         }

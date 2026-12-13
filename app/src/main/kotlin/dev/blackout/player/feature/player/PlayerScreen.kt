@@ -1,6 +1,7 @@
 package dev.blackout.player.feature.player
 
 import android.content.Intent
+import android.os.PowerManager
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
@@ -58,6 +59,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -130,6 +134,8 @@ fun PlayerRoute(
         }
     }
 
+    BackgroundPlayback(onAction = viewModel::onAction)
+
     val activity = context.findActivity()
     val brightness = remember(activity) { activity?.let(::BrightnessController) }
     BrightnessEffects(brightness, state.restoredBrightness, state.brightnessChangedByUser) {
@@ -162,6 +168,7 @@ private val SUBTITLE_MIME_TYPES = arrayOf("text/*", "application/x-subrip", "app
 
 @Composable
 private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
     val resumedText = stringResource(R.string.player_resumed, "%s")
     val startOver = stringResource(R.string.player_start_over)
     val decoderTemplate = stringResource(R.string.decoder_snackbar, "%s")
@@ -190,6 +197,7 @@ private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostStat
                 PlayerEffect.ScreenLocked -> snackbar.showSnackbar(lockedText)
                 PlayerEffect.SubtitleUnsupported -> snackbar.showSnackbar(subUnsupported)
                 PlayerEffect.SubtitleLoadFailed -> snackbar.showSnackbar(subFailed)
+                PlayerEffect.MoveToBackground -> context.findActivity()?.moveTaskToBack(true)
             }
         }
     }
@@ -559,5 +567,30 @@ private fun BrightnessEffects(
             if (controller != null && (overridden || userChanged)) persist(controller.current())
             controller?.restoreSystem()
         }
+    }
+}
+
+/**
+ * Tells the player when the screen goes to the background and comes back (§5.3.5). On stop, it reports whether the
+ * screen turned off (so "Audio when screen is off" can tell that apart from switching apps).
+ */
+@Composable
+private fun BackgroundPlayback(onAction: (PlayerAction) -> Unit) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentOnAction by rememberUpdatedState(onAction)
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> currentOnAction(PlayerAction.AppForegrounded)
+                Lifecycle.Event.ON_STOP -> {
+                    val power = context.getSystemService(PowerManager::class.java)
+                    currentOnAction(PlayerAction.AppBackgrounded(screenOff = power?.isInteractive == false))
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 }
