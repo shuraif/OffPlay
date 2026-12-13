@@ -491,8 +491,8 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.LockedTouch -> showUnlock()
             PlayerAction.ToggleRotation -> _state.update {
                 // First press flips away from the video's natural orientation; the next one returns to automatic.
-                val natural = it.videoWidth >= it.videoHeight
-                it.copy(forcedLandscape = if (it.forcedLandscape == null) !natural else null)
+                val (w, h) = VideoRotation.displayed(it.videoWidth, it.videoHeight, it.unappliedRotation)
+                it.copy(forcedLandscape = VideoRotation.nextForcedLandscape(it.forcedLandscape, w, h))
             }
             is PlayerAction.OpenSheet -> {
                 _state.update { it.copy(sheet = action.sheet) }

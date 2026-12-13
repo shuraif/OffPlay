@@ -34,6 +34,21 @@ class VideoRotationTest {
     @Test fun `square video has nothing to compare`() =
         assertEquals(0, VideoRotation.unapplied(1080, 1080, 90, 1080, 1080))
 
+    @Test fun `rotate button on a landscape video forces portrait then returns to automatic`() {
+        assertEquals(false, VideoRotation.nextForcedLandscape(null, 1920, 1080))
+        assertEquals(null, VideoRotation.nextForcedLandscape(false, 1920, 1080))
+    }
+
+    @Test fun `rotate button on a portrait video forces landscape then returns to automatic`() {
+        assertEquals(true, VideoRotation.nextForcedLandscape(null, 1080, 1920))
+        assertEquals(null, VideoRotation.nextForcedLandscape(true, 1080, 1920))
+    }
+
+    @Test fun `rotate button uses the displayed size for a portrait camera clip`() {
+        val (w, h) = VideoRotation.displayed(3840, 2160, unappliedRotation = 90)
+        assertEquals(true, VideoRotation.nextForcedLandscape(null, w, h))
+    }
+
     @Test fun `displayed size swaps for quarter turns only`() {
         assertEquals(2160 to 3840, VideoRotation.displayed(3840, 2160, 90))
         assertEquals(2160 to 3840, VideoRotation.displayed(3840, 2160, 270))

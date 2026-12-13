@@ -28,6 +28,13 @@ object VideoRotation {
         return if (renderedWidth == trackWidth && renderedHeight == trackHeight) rotation else 0
     }
 
+    /**
+     * Next value of the rotate button. The first press flips away from the video's natural orientation, judged by the
+     * size the viewer sees, and the next press returns to automatic ([current] null).
+     */
+    fun nextForcedLandscape(current: Boolean?, displayedWidth: Int, displayedHeight: Int): Boolean? =
+        if (current == null) displayedWidth < displayedHeight else null
+
     /** Size as the viewer sees it once [unappliedRotation] has been applied. */
     fun displayed(width: Int, height: Int, unappliedRotation: Int): Pair<Int, Int> =
         if (unappliedRotation == 90 || unappliedRotation == 270) height to width else width to height
