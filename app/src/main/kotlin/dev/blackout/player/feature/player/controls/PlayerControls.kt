@@ -84,7 +84,7 @@ fun PlayerControls(
     }
 }
 
-/** Lock, aspect, rotate, speed chip, tracks (§5.2.8). PiP arrives with Milestone 4. */
+/** Lock, aspect, rotate, speed chip (§5.2.8). PiP arrives with Milestone 4. */
 @Composable
 private fun ActionRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -105,9 +105,8 @@ private fun ActionRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
         ) {
             Text(stringResource(R.string.speed_value, formatSpeed(state.speed)), color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
         }
-        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.Audiotrack, stringResource(R.string.player_tracks), tint = OnBlack)
-        }
+        // Audio and subtitle tracks are reached from their own buttons in the top bar, so there is no tracks
+        // button here: a second one opened the same Audio sheet and looked like a duplicate.
     }
 }
 
