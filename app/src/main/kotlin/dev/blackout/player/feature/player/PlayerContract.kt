@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.SubtitleColor
 import dev.blackout.player.data.settings.SubtitleEdge
+import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.domain.model.TrackOption
 import dev.blackout.player.feature.player.gesture.LevelKind
 import dev.blackout.player.feature.player.gesture.TapZone
@@ -70,6 +71,8 @@ data class PlayerUiState(
     val sheet: PlayerSheet? = null,
     /** Requested orientation override from the rotate button, or `null` to follow the video's aspect ratio. */
     val forcedLandscape: Boolean? = null,
+    /** Non-null while the "partial file" warning is showing; playback has not started yet. */
+    val partialWarning: PartialFile? = null,
 )
 
 @Immutable
@@ -138,6 +141,8 @@ sealed interface PlayerAction {
     data class SetSubtitleStyle(val style: SubtitleStyle) : PlayerAction
     /** Hardware volume key: +1 / -1 step, continuing into the boost range above 100% (§5.2.3). */
     data class VolumeKey(val up: Boolean) : PlayerAction
+    /** The user read the partial-file warning and chose to play anyway. */
+    data object PlayPartialAnyway : PlayerAction
 }
 
 sealed interface PlayerEffect {

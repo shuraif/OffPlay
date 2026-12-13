@@ -62,10 +62,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import dev.blackout.player.R
+import dev.blackout.player.core.common.SizeFormat
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.core.common.findActivity
 import dev.blackout.player.core.permissions.NotificationPermission
 import dev.blackout.player.data.settings.DecoderMode
+import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.feature.player.controls.DoubleTapFeedback
 import dev.blackout.player.feature.player.controls.InfoPill
 import dev.blackout.player.feature.player.controls.PlayerControls
@@ -274,6 +276,31 @@ fun PlayerScreen(
 
     PlayerSheets(state, onAction, onPickSubtitle)
     ResumePrompt(state, onAction)
+    state.partialWarning?.let { PartialFileDialog(it, onPlay = { onAction(PlayerAction.PlayPartialAnyway) }, onCancel = onBack) }
+}
+
+/**
+ * Shown before a truncated file starts: it can play from the beginning, but it ends early and cannot seek because its
+ * index is missing. Cancel (or Back) leaves the player without opening the file.
+ */
+@Composable
+private fun PartialFileDialog(partial: PartialFile, onPlay: () -> Unit, onCancel: () -> Unit) {
+    BlackDialog(
+        onDismiss = onCancel,
+        title = stringResource(R.string.partial_title),
+        text = stringResource(
+            R.string.partial_message,
+            partial.percentSaved,
+            SizeFormat.bytes(partial.actualBytes),
+            SizeFormat.bytes(partial.expectedBytes),
+        ),
+        confirmButton = {
+            TextButton(onClick = onPlay) { Text(stringResource(R.string.partial_play_anyway), color = Accent) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel), color = Accent) }
+        },
+    )
 }
 
 /** Gesture layer, disabled while locked, a sheet or dialog is open, or an error shows (§5.2.1). */

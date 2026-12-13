@@ -42,6 +42,7 @@ import dev.blackout.player.feature.player.gesture.TapZone
 import dev.blackout.player.feature.player.gesture.ZoomValues
 import dev.blackout.player.navigation.PlayerRoute
 import dev.blackout.player.playback.AudioBoostMath
+import dev.blackout.player.playback.PartialFileDetector
 import dev.blackout.player.playback.PlayerConnection
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.playback.PlayerErrors
@@ -81,6 +82,7 @@ class PlayerViewModel @Inject constructor(
     private val volume: SystemVolume,
     private val subtitleFiles: ExternalSubtitleRepository,
     private val sidecars: SubtitleSidecarFinder,
+    private val partialFiles: PartialFileDetector,
     @ApplicationScope private val appScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : ViewModel() {
@@ -196,40 +198,69 @@ class PlayerViewModel @Inject constructor(
             subtitleFiles.clear()
 
             val request = buildRequest(prefs.videoSort) ?: return fail(PlayerError.FileUnreadable)
-            val controller = connection.connect()
-            _player.value = controller
-            controller.addListener(listener)
-            // Track selection lives in the service player and survives screens: undo "audio only" from a prior video.
-            controller.trackSelectionParameters = controller.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                .clearOverrides()
-                .build()
-            // Speed resets on each new video unless "Remember speed" is on (§5.3.3).
-            val speed = if (prefs.rememberSpeed) prefs.defaultSpeed else 1f
-            controller.playbackParameters = PlaybackParameters(speed, 1f)
-            _state.update { it.copy(speed = speed) }
 
-            val startPosition = decideStartPosition(request, prefs.resumeBehavior)
-            controller.setMediaItems(request.queue.map(::toMediaItem), request.startIndex, startPosition.positionMs)
-            controller.prepare()
-            if (startPosition.promptMs != null) {
-                pendingResumeMs = startPosition.promptMs
-                controller.pause()
-                _state.update { it.copy(resumePromptMs = startPosition.promptMs) }
-            } else {
-                controller.play()
-                startPosition.resumedFromMs?.let { _effects.send(PlayerEffect.Resumed(it)) }
+            // A file cut short plays but cannot seek: ask first, before anything is opened (no audio, no resume).
+            partialFiles.check(request.start.uri)?.let { partial ->
+                _state.update { it.copy(isLoading = false, partialWarning = partial, title = request.start.title) }
+                pendingRequest = request to prefs
+                return
             }
-            onNewItem(controller.currentMediaItem)
-            attachSidecars(request.start)
-            syncFrom(controller)
-            scheduleHide()
+            open(request, prefs)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             fail(PlayerError.Generic)
         }
+    }
+
+    /** The request waiting behind the partial-file warning. */
+    private var pendingRequest: Pair<PlaybackRequest, Settings>? = null
+
+    private fun playPartialAnyway() {
+        val (request, prefs) = pendingRequest ?: return
+        pendingRequest = null
+        _state.update { it.copy(partialWarning = null, isLoading = true) }
+        viewModelScope.launch {
+            try {
+                open(request, prefs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                fail(PlayerError.Generic)
+            }
+        }
+    }
+
+    private suspend fun open(request: PlaybackRequest, prefs: Settings) {
+        val controller = connection.connect()
+        _player.value = controller
+        controller.addListener(listener)
+        // Track selection lives in the service player and survives screens: undo "audio only" from a prior video.
+        controller.trackSelectionParameters = controller.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverrides()
+            .build()
+        // Speed resets on each new video unless "Remember speed" is on (§5.3.3).
+        val speed = if (prefs.rememberSpeed) prefs.defaultSpeed else 1f
+        controller.playbackParameters = PlaybackParameters(speed, 1f)
+        _state.update { it.copy(speed = speed) }
+
+        val startPosition = decideStartPosition(request, prefs.resumeBehavior)
+        controller.setMediaItems(request.queue.map(::toMediaItem), request.startIndex, startPosition.positionMs)
+        controller.prepare()
+        if (startPosition.promptMs != null) {
+            pendingResumeMs = startPosition.promptMs
+            controller.pause()
+            _state.update { it.copy(resumePromptMs = startPosition.promptMs) }
+        } else {
+            controller.play()
+            startPosition.resumedFromMs?.let { _effects.send(PlayerEffect.Resumed(it)) }
+        }
+        onNewItem(controller.currentMediaItem)
+        attachSidecars(request.start)
+        syncFrom(controller)
+        scheduleHide()
     }
 
     private fun fail(error: PlayerError) = _state.update { it.copy(isLoading = false, error = error) }
@@ -448,6 +479,7 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.AdjustSubtitleDelay -> setSubtitleDelay(_state.value.subtitleDelayMs + action.deltaMs)
             PlayerAction.ResetSubtitleDelay -> setSubtitleDelay(0L)
             is PlayerAction.SetSubtitleStyle -> setSubtitleStyle(action.style)
+            PlayerAction.PlayPartialAnyway -> playPartialAnyway()
             is PlayerAction.VolumeKey -> {
                 val step = volume.stepFraction()
                 setVolumeLevel(_state.value.volumeLevel + if (action.up) step else -step)
