@@ -21,8 +21,14 @@ class SettingsViewModel @Inject constructor(
             SettingsUiState(
                 decoderMode = it.decoderMode,
                 resumeBehavior = it.resumeBehavior,
-                newBadgeDays = it.newBadgeDays,
+                backgroundPlay = it.backgroundPlay,
+                rememberSpeed = it.rememberSpeed,
+                keepBoost = it.keepBoost,
                 seekWhileDragging = it.seekWhileDragging,
+                seekStepSec = it.seekStepSec,
+                rememberBrightness = it.rememberBrightness,
+                unlockMode = it.unlockMode,
+                newBadgeDays = it.newBadgeDays,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -32,8 +38,14 @@ class SettingsViewModel @Inject constructor(
             when (action) {
                 is SettingsAction.SetDecoder -> settings.setDecoderMode(action.mode)
                 is SettingsAction.SetResume -> settings.setResumeBehavior(action.behavior)
-                is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
+                is SettingsAction.SetBackgroundPlay -> settings.setBackgroundPlay(action.mode)
+                is SettingsAction.SetRememberSpeed -> settings.setRememberSpeed(action.enabled)
+                is SettingsAction.SetKeepBoost -> settings.setKeepBoost(action.enabled)
                 is SettingsAction.SetSeekWhileDragging -> settings.setSeekWhileDragging(action.enabled)
+                is SettingsAction.SetSeekStep -> if (action.seconds in SEEK_STEPS) settings.setSeekStepSec(action.seconds)
+                is SettingsAction.SetRememberBrightness -> settings.setRememberBrightness(action.enabled)
+                is SettingsAction.SetUnlockMode -> settings.setUnlockMode(action.mode)
+                is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
             }
         }
     }
