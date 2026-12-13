@@ -105,4 +105,114 @@
     <string name="settings_new_badge_days">%d days</string>
     <string name="settings_new_badge_day">%d day</string>
     <string name="action_settings">Settings</string>
+
+    <!-- Aspect ratio -->
+    <string name="aspect_fit">Fit</string>
+    <string name="aspect_crop">Crop</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="aspect_original">100%</string>
+    <string name="player_aspect">Aspect ratio: %s</string>
+    <string name="player_rotate">Rotate screen</string>
+    <string name="player_lock">Lock screen</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_locked_toast">Screen locked</string>
+    <string name="player_reset_zoom">Reset zoom %s</string>
+    <string name="player_zoom_level">%s</string>
+    <string name="player_speed">Playback speed</string>
+    <string name="player_tracks">Audio and subtitles</string>
+    <string name="player_seek_ten_back">−%d s</string>
+    <string name="player_seek_ten_forward">+%d s</string>
+    <string name="player_boost_unavailable">Volume boost isn\'t available on this device.</string>
+
+    <!-- Audio sheet -->
+    <string name="audio_title">Audio</string>
+    <string name="audio_unsupported">Unsupported by device</string>
+    <string name="audio_none">No audio tracks</string>
+
+    <!-- Subtitle sheet -->
+    <string name="subtitles_title">Subtitles</string>
+    <string name="subtitles_off">Off</string>
+    <string name="subtitles_embedded">Embedded</string>
+    <string name="subtitles_external">External</string>
+    <string name="subtitles_add_file">Add subtitle file…</string>
+    <string name="subtitles_style">Style</string>
+    <string name="subtitles_size">Size</string>
+    <string name="subtitles_size_value">%d%%</string>
+    <string name="subtitles_color">Colour</string>
+    <string name="subtitles_color_white">White</string>
+    <string name="subtitles_color_yellow">Yellow</string>
+    <string name="subtitles_edge">Edge</string>
+    <string name="subtitles_edge_outline">Outline</string>
+    <string name="subtitles_edge_shadow">Shadow</string>
+    <string name="subtitles_edge_none">None</string>
+    <string name="subtitles_background">Background</string>
+    <string name="subtitles_delay">Delay</string>
+    <string name="subtitles_delay_value">%s s</string>
+    <string name="subtitles_delay_reset">Reset</string>
+    <string name="subtitles_delay_earlier">Show subtitles 0.1 s earlier</string>
+    <string name="subtitles_delay_later">Show subtitles 0.1 s later</string>
+    <string name="subtitles_delay_embedded_unavailable">Delay works for subtitle files you add. Embedded tracks can\'t be shifted.</string>
+    <string name="subtitles_none_available">No subtitle tracks</string>
+    <string name="subtitles_bitmap_note">Image subtitles can\'t be restyled.</string>
+    <string name="subtitles_load_failed">Couldn\'t read that subtitle file.</string>
+    <string name="subtitles_unsupported_file">Unsupported subtitle file. Use .srt, .vtt, .ass or .ssa.</string>
+
+    <!-- Speed sheet -->
+    <string name="speed_title">Playback speed</string>
+    <string name="speed_value">%sx</string>
+
+    <!-- File actions -->
+    <string name="action_more_actions">More actions</string>
+    <string name="action_view_info">View info</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="info_title">File info</string>
+    <string name="info_name">Name</string>
+    <string name="info_path">Location</string>
+    <string name="info_size">Size</string>
+    <string name="info_duration">Duration</string>
+    <string name="info_format">Format</string>
+    <string name="info_date_added">Date added</string>
+    <string name="info_video">Video</string>
+    <string name="info_audio">Audio</string>
+    <string name="info_subtitle">Subtitles</string>
+    <string name="info_unknown">Unknown</string>
+    <string name="rename_title">Rename file</string>
+    <string name="rename_label">File name</string>
+    <string name="rename_extension_kept">Extension %s is kept.</string>
+    <string name="rename_error_blank">Enter a name.</string>
+    <string name="rename_error_invalid">A name can\'t contain / \\ : * ? " &lt; &gt; |</string>
+    <string name="rename_error_too_long">That name is too long.</string>
+    <string name="rename_error_exists">A file with that name already exists.</string>
+    <string name="rename_error_failed">Couldn\'t rename this file.</string>
+    <string name="rename_done">Renamed to %s</string>
+
+    <!-- Multi-select -->
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="action_select_all">Select all</string>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_mark_watched">Mark as watched</string>
+    <string name="action_mark_unwatched">Mark as unwatched</string>
+    <string name="action_select">Select</string>
+    <string name="cd_selected">Selected</string>
+    <string name="cd_not_selected">Not selected</string>
+    <string name="share_title">Share video</string>
+    <plurals name="deleted_count">
+        <item quantity="one">Deleted 1 video</item>
+        <item quantity="other">Deleted %d videos</item>
+    </plurals>
+    <plurals name="marked_watched_count">
+        <item quantity="one">Marked 1 video as watched</item>
+        <item quantity="other">Marked %d videos as watched</item>
+    </plurals>
+    <plurals name="marked_unwatched_count">
+        <item quantity="one">Marked 1 video as unwatched</item>
+        <item quantity="other">Marked %d videos as unwatched</item>
+    </plurals>
 </resources>
