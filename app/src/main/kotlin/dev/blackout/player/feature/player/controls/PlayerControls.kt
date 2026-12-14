@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -269,9 +270,14 @@ private fun TrackButtons(onAction: (PlayerAction) -> Unit, onOpenMenu: () -> Uni
     }
 }
 
+/**
+ * Dragging the bar goes through the same scrub path as the horizontal swipe (`ScrubChanged` / `ScrubCommit`), so it gets
+ * the same time-and-offset pill, live picture preview, seek modes and playback hold (§5.2.4), not just a seek on release.
+ */
 @Composable
 private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit, modifier: Modifier = Modifier) {
     var dragValue by remember { mutableFloatStateOf(0f) }
+    var dragStartMs by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf(false) }
     val duration = state.durationMs.coerceAtLeast(1L)
     val shown = if (dragging) dragValue else state.positionMs.coerceIn(0L, duration).toFloat()
@@ -282,13 +288,17 @@ private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit, modi
         Slider(
             value = shown,
             onValueChange = {
-                if (!dragging) onAction(PlayerAction.Dragging(true))
+                if (!dragging) {
+                    dragStartMs = state.positionMs.coerceIn(0L, duration)
+                    onAction(PlayerAction.Dragging(true))
+                }
                 dragging = true
                 dragValue = it
+                onAction(PlayerAction.ScrubChanged(targetMs = it.toLong(), deltaMs = it.toLong() - dragStartMs))
             },
             onValueChangeFinished = {
                 dragging = false
-                onAction(PlayerAction.SeekTo(dragValue.toLong()))
+                onAction(PlayerAction.ScrubCommit(dragValue.toLong()))
                 onAction(PlayerAction.Dragging(false))
             },
             valueRange = 0f..duration.toFloat(),
