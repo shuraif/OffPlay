@@ -94,6 +94,7 @@ import dev.blackout.player.feature.player.sheets.SpeedSheet
 import dev.blackout.player.feature.player.sheets.SubtitleSheet
 import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.feature.player.surface.SubtitleLayer
+import dev.blackout.player.feature.player.surface.VideoRotation
 import dev.blackout.player.feature.player.surface.VideoSurface
 import dev.blackout.player.playback.AudioBoostMath
 import dev.blackout.player.ui.components.BlackDialog
@@ -117,10 +118,11 @@ fun PlayerRoute(
         if (NotificationPermission.shouldAsk(context)) notificationLauncher.launch(NotificationPermission.PERMISSION)
     }
 
+    val (shownWidth, shownHeight) = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation)
     PlayerWindowEffects(
         isPlaying = state.isPlaying,
-        videoWidth = state.videoWidth,
-        videoHeight = state.videoHeight,
+        videoWidth = shownWidth,
+        videoHeight = shownHeight,
         forcedLandscape = state.forcedLandscape,
     )
     val lockedToast = stringResource(R.string.player_locked_toast)
@@ -243,8 +245,9 @@ fun PlayerScreen(
                 player = p,
                 aspectMode = state.aspectMode,
                 zoom = { currentState.zoom },
-                videoWidthPx = state.videoWidth,
-                videoHeightPx = state.videoHeight,
+                videoWidthPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).first,
+                videoHeightPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).second,
+                unappliedRotation = state.unappliedRotation,
             )
             // Outside the zoom transform: subtitles never scale with pinch-zoom (§5.3.2).
             SubtitleLayer(
@@ -362,7 +365,8 @@ private fun PlayerGestures(
 /** Content size the zoom clamps against: the video's own pixel size at 100%, otherwise the view. */
 private fun contentSize(state: PlayerUiState, view: IntSize): Pair<Float, Float> =
     if (state.aspectMode == AspectMode.ORIGINAL && state.videoWidth > 0) {
-        state.videoWidth.toFloat() to state.videoHeight.toFloat()
+        VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation)
+            .let { (w, h) -> w.toFloat() to h.toFloat() }
     } else {
         view.width.toFloat() to view.height.toFloat()
     }

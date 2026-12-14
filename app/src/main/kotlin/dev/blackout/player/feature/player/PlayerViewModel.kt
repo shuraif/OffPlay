@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import dev.blackout.player.feature.player.surface.VideoRotation
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -329,6 +330,7 @@ class PlayerViewModel @Inject constructor(
                 hasNext = p.hasNextMediaItem(),
                 videoWidth = p.videoSize.width,
                 videoHeight = p.videoSize.height,
+                unappliedRotation = unappliedRotation(p),
                 speed = p.playbackParameters.speed,
                 // A successful state clears a previous error (e.g. after switching decoder).
                 error = if (p.playerError == null && p.playbackState != Player.STATE_IDLE) null else it.error,
@@ -349,6 +351,21 @@ class PlayerViewModel @Inject constructor(
         subtitleDelayJob?.cancel()
         _state.update { it.copy(subtitleDelayMs = 0L, subtitleDelaySupported = false, zoom = ZoomValues()) }
         if (!rememberSpeed) _player.value?.let { it.playbackParameters = PlaybackParameters(1f, 1f) }
+    }
+
+    /** Looks up the video track's container rotation and asks [VideoRotation] whether the decoder skipped it. */
+    private fun unappliedRotation(p: Player): Int {
+        val track = p.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+            ?: return 0
+        return VideoRotation.unapplied(
+            trackWidth = track.width,
+            trackHeight = track.height,
+            rotationDegrees = track.rotationDegrees,
+            renderedWidth = p.videoSize.width,
+            renderedHeight = p.videoSize.height,
+        )
     }
 
     private fun onTracks(tracks: Tracks) {
@@ -474,8 +491,8 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.LockedTouch -> showUnlock()
             PlayerAction.ToggleRotation -> _state.update {
                 // First press flips away from the video's natural orientation; the next one returns to automatic.
-                val natural = it.videoWidth >= it.videoHeight
-                it.copy(forcedLandscape = if (it.forcedLandscape == null) !natural else null)
+                val (w, h) = VideoRotation.displayed(it.videoWidth, it.videoHeight, it.unappliedRotation)
+                it.copy(forcedLandscape = VideoRotation.nextForcedLandscape(it.forcedLandscape, w, h))
             }
             is PlayerAction.OpenSheet -> {
                 _state.update { it.copy(sheet = action.sheet) }
