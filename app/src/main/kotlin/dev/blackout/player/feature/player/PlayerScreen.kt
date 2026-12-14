@@ -500,8 +500,8 @@ private fun ResumePrompt(state: PlayerUiState, onAction: (PlayerAction) -> Unit)
     )
 }
 
-/** Approximate height of the bottom controls, used to lift subtitles above them while visible (§5.3.2). */
-private val CONTROLS_HEIGHT = 150.dp
+/** Approximate height of the bottom controls (seek bar + one row), used to lift subtitles above them while visible (§5.3.2). */
+private val CONTROLS_HEIGHT = 110.dp
 
 /**
  * Window side effects while the player is on screen: immersive system bars, keep-screen-on while playing,
