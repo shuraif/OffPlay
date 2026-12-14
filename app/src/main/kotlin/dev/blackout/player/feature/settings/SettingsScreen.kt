@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FiberNew
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.blackout.player.R
+import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
@@ -51,7 +53,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
 }
 
 /** Which choice dialog is open. Ephemeral UI state, so it lives here, not in the ViewModel (§1.1). */
-private enum class Picker { DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, NEW_BADGE }
+private enum class Picker { DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, ASPECT, NEW_BADGE }
 
 /** Settings grouped by what they affect: Playback, Audio, Gestures & controls, Library (CLAUDE.md §5.5). */
 @Composable
@@ -115,6 +117,10 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                 SettingsRowDivider()
                 SettingsChoiceRow(Icons.Filled.LockOpen, stringResource(R.string.settings_unlock), stringResource(state.unlockMode.labelRes())) {
                     picker = Picker.UNLOCK
+                }
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.AspectRatio, stringResource(R.string.settings_aspect_button), stringResource(state.aspectButton.labelRes())) {
+                    picker = Picker.ASPECT
                 }
             }
 
@@ -180,6 +186,14 @@ private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (Settings
             onDismiss = close,
             dismissLabel = cancel,
         )
+        Picker.ASPECT -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_aspect_button),
+            options = AspectButton.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
+            selected = state.aspectButton,
+            onSelect = pick { SettingsAction.SetAspectButton(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
         Picker.NEW_BADGE -> SettingsChoiceDialog(
             title = stringResource(R.string.settings_new_badge),
             options = NewVideoPolicy.ALLOWED_WINDOWS_DAYS.map { Triple(it, newBadgeLabel(it), null) },
@@ -212,6 +226,16 @@ private fun BackgroundPlay.descriptionRes(): Int = when (this) {
     BackgroundPlay.OFF -> R.string.background_off_desc
     BackgroundPlay.AUDIO_ONLY -> R.string.background_audio_desc
     BackgroundPlay.AUDIO_WHEN_SCREEN_OFF -> R.string.background_screen_off_desc
+}
+
+private fun AspectButton.labelRes(): Int = when (this) {
+    AspectButton.MODES -> R.string.aspect_button_modes
+    AspectButton.RATIOS -> R.string.aspect_button_ratios
+}
+
+private fun AspectButton.descriptionRes(): Int = when (this) {
+    AspectButton.MODES -> R.string.aspect_button_modes_desc
+    AspectButton.RATIOS -> R.string.aspect_button_ratios_desc
 }
 
 private fun UnlockMode.labelRes(): Int = when (this) {

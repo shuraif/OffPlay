@@ -3,6 +3,7 @@ package dev.blackout.player.feature.player.surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
@@ -50,16 +51,19 @@ fun VideoSurface(
         if (unappliedRotation != 0) {
             RotatedSurface(player, presentation.videoSizeDp, aspectMode, transform, videoWidthPx, videoHeightPx, unappliedRotation)
         } else {
-            val sized = when (aspectMode) {
-                AspectMode.ORIGINAL ->
+            val ratio = aspectMode.ratio
+            val sized = when {
+                // A fixed ratio: the largest box of that shape that fits the screen; the video is stretched into it.
+                ratio != null -> Modifier.aspectRatio(ratio)
+                aspectMode == AspectMode.ORIGINAL ->
                     if (videoWidthPx > 0 && videoHeightPx > 0) {
                         with(density) { Modifier.requiredSize(videoWidthPx.toDp(), videoHeightPx.toDp()) }
                     } else {
                         Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp)
                     }
-                AspectMode.FIT -> Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp)
-                AspectMode.CROP -> Modifier.resizeWithContentScale(ContentScale.Crop, presentation.videoSizeDp)
-                AspectMode.STRETCH -> Modifier.fillMaxSize()
+                aspectMode == AspectMode.CROP -> Modifier.resizeWithContentScale(ContentScale.Crop, presentation.videoSizeDp)
+                aspectMode == AspectMode.STRETCH -> Modifier.fillMaxSize()
+                else -> Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp) // FIT and AUTO
             }
             PlayerSurface(player = player, surfaceType = SURFACE_TYPE_SURFACE_VIEW, modifier = sized.then(transform))
         }
@@ -85,16 +89,18 @@ private fun RotatedSurface(
 ) {
     val density = LocalDensity.current
     val displayedDp = rawSizeDp?.let { Size(it.height, it.width) }
-    val frame = when (aspectMode) {
-        AspectMode.ORIGINAL ->
+    val ratio = aspectMode.ratio
+    val frame = when {
+        ratio != null -> Modifier.aspectRatio(ratio)
+        aspectMode == AspectMode.ORIGINAL ->
             if (displayedWidthPx > 0 && displayedHeightPx > 0) {
                 with(density) { Modifier.requiredSize(displayedWidthPx.toDp(), displayedHeightPx.toDp()) }
             } else {
                 Modifier.resizeWithContentScale(ContentScale.Fit, displayedDp)
             }
-        AspectMode.FIT -> Modifier.resizeWithContentScale(ContentScale.Fit, displayedDp)
-        AspectMode.CROP -> Modifier.resizeWithContentScale(ContentScale.Crop, displayedDp)
-        AspectMode.STRETCH -> Modifier.fillMaxSize()
+        aspectMode == AspectMode.CROP -> Modifier.resizeWithContentScale(ContentScale.Crop, displayedDp)
+        aspectMode == AspectMode.STRETCH -> Modifier.fillMaxSize()
+        else -> Modifier.resizeWithContentScale(ContentScale.Fit, displayedDp) // FIT and AUTO
     }
     BoxWithConstraints(frame.then(zoom), contentAlignment = Alignment.Center) {
         PlayerSurface(

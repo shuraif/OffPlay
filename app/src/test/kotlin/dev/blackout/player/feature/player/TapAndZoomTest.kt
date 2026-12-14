@@ -6,7 +6,6 @@ import dev.blackout.player.feature.player.gesture.TapResult
 import dev.blackout.player.feature.player.gesture.TapZone
 import dev.blackout.player.feature.player.gesture.ZoomMath
 import dev.blackout.player.feature.player.gesture.ZoomValues
-import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.playback.AudioBoostMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -144,15 +143,6 @@ class ZoomMathTest {
         // 4000 px wide video at 100%: overflow (4000 - 1000) / 2 = 1500.
         assertEquals(1500f, ZoomMath.maxTranslation(1f, 4000f, w), 0f)
         assertEquals(0f, ZoomMath.maxTranslation(1f, 600f, w), 0f)
-    }
-}
-
-class AspectModeTest {
-    @Test fun `cycle is Fit Crop Stretch Original and wraps`() {
-        assertEquals(AspectMode.CROP, AspectMode.FIT.next())
-        assertEquals(AspectMode.STRETCH, AspectMode.CROP.next())
-        assertEquals(AspectMode.ORIGINAL, AspectMode.STRETCH.next())
-        assertEquals(AspectMode.FIT, AspectMode.ORIGINAL.next())
     }
 }
 

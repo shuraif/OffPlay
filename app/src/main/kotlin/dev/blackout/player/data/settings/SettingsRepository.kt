@@ -46,6 +46,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setUnlockMode(value: UnlockMode) = edit { it[SettingsKeys.unlockMode] = value.name }
     suspend fun setSeekWhileDragging(value: Boolean) = edit { it[SettingsKeys.seekWhileDragging] = value }
     suspend fun setLongPressSpeed(value: Boolean) = edit { it[SettingsKeys.longPressSpeed] = value }
+    suspend fun setAspectButton(value: AspectButton) = edit { it[SettingsKeys.aspectButton] = value.name }
 
     suspend fun setPreferredAudioLang(value: String?) = edit {
         if (value == null) it.remove(SettingsKeys.preferredAudioLang) else it[SettingsKeys.preferredAudioLang] = value
@@ -93,5 +94,6 @@ internal fun Preferences.toSettings(): Settings {
         unlockMode = enum(SettingsKeys.unlockMode, d.unlockMode),
         seekWhileDragging = this[SettingsKeys.seekWhileDragging] ?: d.seekWhileDragging,
         longPressSpeed = this[SettingsKeys.longPressSpeed] ?: d.longPressSpeed,
+        aspectButton = enum(SettingsKeys.aspectButton, d.aspectButton),
     )
 }

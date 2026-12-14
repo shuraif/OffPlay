@@ -2,10 +2,12 @@ package dev.blackout.player.feature.player
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.feature.player.surface.VideoRotation
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -19,6 +21,8 @@ import dev.blackout.player.core.common.DispatcherProvider
 import dev.blackout.player.core.di.ApplicationScope
 import dev.blackout.player.data.media.ExternalMediaResolver
 import dev.blackout.player.data.media.SubtitleSidecarFinder
+import dev.blackout.player.R
+import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
@@ -186,8 +190,13 @@ class PlayerViewModel @Inject constructor(
         keepBoost = prefs.keepBoost
         backgroundPlay = prefs.backgroundPlay
         _state.update {
+            // A mode from the other set (e.g. Fit while the button now cycles ratios) starts the chosen set over.
+            val aspectMode = if (it.aspectMode in AspectMode.setOf(prefs.aspectButton)) it.aspectMode else AspectMode.startOf(prefs.aspectButton)
             it.copy(
                 seekStepSec = prefs.seekStepSec,
+                aspectButton = prefs.aspectButton,
+                aspectMode = aspectMode,
+                zoom = if (aspectMode == it.aspectMode) it.zoom else ZoomValues(),
                 unlockOnLongPress = prefs.unlockMode == UnlockMode.LONG_PRESS,
                 subtitleStyle = SubtitleStyle(prefs.subtitleSize, prefs.subtitleColor, prefs.subtitleEdge, prefs.subtitleBackground),
             )
@@ -479,6 +488,7 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.Pinching -> _state.update { it.copy(pinching = action.active) }
             PlayerAction.ResetZoom -> _state.update { it.copy(zoom = ZoomValues()) }
             PlayerAction.CycleAspect -> cycleAspect()
+            PlayerAction.SwitchAspectSet -> switchAspectSet()
             PlayerAction.Lock -> {
                 hideJob?.cancel()
                 _state.update { it.copy(locked = true, controlsVisible = false, sheet = null) }
@@ -591,15 +601,32 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun cycleAspect() {
-        val next = _state.value.aspectMode.next()
+        val next = _state.value.aspectMode.next(_state.value.aspectButton)
         // Changing the aspect mode resets zoom to 1.0 (§5.2.6).
-        _state.update { it.copy(aspectMode = next, aspectLabel = next, zoom = ZoomValues()) }
+        _state.update { it.copy(aspectMode = next, zoom = ZoomValues()) }
+        flashAspectLabel(next.labelRes)
+        showControls()
+    }
+
+    /**
+     * Long-press on the aspect button: flips the *saved* setting between modes and ratios (the same one as in Settings)
+     * and starts the new set at the video's own shape (`Fit` / `Auto`), so the picture does not jump.
+     */
+    private fun switchAspectSet() {
+        val button = if (_state.value.aspectButton == AspectButton.MODES) AspectButton.RATIOS else AspectButton.MODES
+        _state.update { it.copy(aspectButton = button, aspectMode = AspectMode.startOf(button), zoom = ZoomValues()) }
+        viewModelScope.launch { settings.setAspectButton(button) }
+        flashAspectLabel(if (button == AspectButton.RATIOS) R.string.aspect_set_ratios else R.string.aspect_set_modes)
+        showControls()
+    }
+
+    private fun flashAspectLabel(@StringRes label: Int) {
+        _state.update { it.copy(aspectLabel = label) }
         aspectLabelJob?.cancel()
         aspectLabelJob = viewModelScope.launch {
             delay(ASPECT_LABEL_MS)
             _state.update { it.copy(aspectLabel = null) }
         }
-        showControls()
     }
 
     private fun showUnlock() {

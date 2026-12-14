@@ -1,6 +1,7 @@
 package dev.blackout.player.feature.settings
 
 import androidx.compose.runtime.Immutable
+import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
@@ -19,6 +20,7 @@ data class SettingsUiState(
     val seekStepSec: Int = 10,
     val rememberBrightness: Boolean = true,
     val unlockMode: UnlockMode = UnlockMode.TAP,
+    val aspectButton: AspectButton = AspectButton.MODES,
     val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,
 )
 
@@ -32,6 +34,7 @@ sealed interface SettingsAction {
     data class SetSeekStep(val seconds: Int) : SettingsAction
     data class SetRememberBrightness(val enabled: Boolean) : SettingsAction
     data class SetUnlockMode(val mode: UnlockMode) : SettingsAction
+    data class SetAspectButton(val mode: AspectButton) : SettingsAction
     data class SetNewBadgeDays(val days: Int) : SettingsAction
 }
 

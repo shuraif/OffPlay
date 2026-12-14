@@ -2,6 +2,7 @@ package dev.blackout.player.data
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.data.settings.Settings
@@ -32,6 +33,14 @@ class SettingsMappingTest {
         val s = prefs.toSettings()
         assertEquals(LibraryViewMode.LIST, s.libraryViewMode)
         assertEquals(FolderSort(), s.folderSort)
+    }
+
+    @Test fun `aspect button defaults to modes and survives a round trip`() {
+        assertEquals(AspectButton.MODES, mutablePreferencesOf().toSettings().aspectButton)
+        val saved = mutablePreferencesOf(stringPreferencesKey("aspectButton") to AspectButton.RATIOS.name)
+        assertEquals(AspectButton.RATIOS, saved.toSettings().aspectButton)
+        val junk = mutablePreferencesOf(stringPreferencesKey("aspectButton") to "SQUARE")
+        assertEquals(AspectButton.MODES, junk.toSettings().aspectButton)
     }
 
     @Test fun `sort encode decode round trips`() {

@@ -28,6 +28,7 @@ class SettingsViewModel @Inject constructor(
                 seekStepSec = it.seekStepSec,
                 rememberBrightness = it.rememberBrightness,
                 unlockMode = it.unlockMode,
+                aspectButton = it.aspectButton,
                 newBadgeDays = it.newBadgeDays,
             )
         }
@@ -45,6 +46,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetSeekStep -> if (action.seconds in SEEK_STEPS) settings.setSeekStepSec(action.seconds)
                 is SettingsAction.SetRememberBrightness -> settings.setRememberBrightness(action.enabled)
                 is SettingsAction.SetUnlockMode -> settings.setUnlockMode(action.mode)
+                is SettingsAction.SetAspectButton -> settings.setAspectButton(action.mode)
                 is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
             }
         }

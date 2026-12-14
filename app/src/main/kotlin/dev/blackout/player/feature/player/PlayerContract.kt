@@ -1,7 +1,9 @@
 package dev.blackout.player.feature.player
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.SubtitleColor
 import dev.blackout.player.data.settings.SubtitleEdge
@@ -51,8 +53,10 @@ data class PlayerUiState(
     /** True while two fingers are on the screen; drives the `2.3x` pill. */
     val pinching: Boolean = false,
     val aspectMode: AspectMode = AspectMode.FIT,
-    /** Non-null for 1 s after the aspect mode changes; the label to flash. */
-    val aspectLabel: AspectMode? = null,
+    /** Which set the aspect button cycles (saved setting): modes or fixed ratios. */
+    val aspectButton: AspectButton = AspectButton.MODES,
+    /** Non-null for 1 s after the aspect changes; the string resource of the label to flash. */
+    @StringRes val aspectLabel: Int? = null,
     val locked: Boolean = false,
     /** True while the floating Unlock button is showing (after any touch while locked; hides after 3 s). */
     val unlockVisible: Boolean = false,
@@ -128,6 +132,9 @@ sealed interface PlayerAction {
     data class Pinching(val active: Boolean) : PlayerAction
     data object ResetZoom : PlayerAction
     data object CycleAspect : PlayerAction
+
+    /** Long-press on the aspect button: switch the saved setting between modes and ratios. */
+    data object SwitchAspectSet : PlayerAction
     data object Lock : PlayerAction
     data object Unlock : PlayerAction
     data object LockedTouch : PlayerAction
