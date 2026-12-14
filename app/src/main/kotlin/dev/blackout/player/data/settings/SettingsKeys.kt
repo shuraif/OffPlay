@@ -30,4 +30,5 @@ internal object SettingsKeys {
     val unlockMode = stringPreferencesKey("unlockMode")
     val seekWhileDragging = booleanPreferencesKey("seekWhileDragging")
     val longPressSpeed = booleanPreferencesKey("longPressSpeed")
+    val aspectButton = stringPreferencesKey("aspectButton")
 }

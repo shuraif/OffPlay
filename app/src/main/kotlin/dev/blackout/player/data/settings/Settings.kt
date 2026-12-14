@@ -9,6 +9,9 @@ enum class BackgroundPlay { OFF, AUDIO_ONLY, AUDIO_WHEN_SCREEN_OFF }
 enum class ResumeBehavior { ASK, AUTO, NEVER }
 enum class LibraryViewMode { LIST, GRID }
 enum class UnlockMode { TAP, LONG_PRESS }
+
+/** What the player's aspect button cycles through: Fit/Crop/Stretch/100%, or fixed ratios (4:3, 16:9, ...). */
+enum class AspectButton { MODES, RATIOS }
 enum class SubtitleColor { WHITE, YELLOW }
 enum class SubtitleEdge { OUTLINE, DROP_SHADOW, NONE }
 
@@ -39,4 +42,6 @@ data class Settings(
     val unlockMode: UnlockMode = UnlockMode.TAP,
     val seekWhileDragging: Boolean = true,
     val longPressSpeed: Boolean = false,
+    /** Not in the §5.5 key list; added with the aspect-ratio button. */
+    val aspectButton: AspectButton = AspectButton.MODES,
 )

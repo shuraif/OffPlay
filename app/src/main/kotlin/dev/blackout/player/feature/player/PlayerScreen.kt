@@ -405,7 +405,7 @@ private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -
     }
     InfoPill(formatZoom(state.zoom.scale), visible = state.pinching, modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
     InfoPill(
-        text = state.aspectLabel?.let { stringResource(it.labelRes) }.orEmpty(),
+        text = state.aspectLabel?.let { stringResource(it) }.orEmpty(),
         visible = state.aspectLabel != null,
         modifier = Modifier.align(Alignment.Center),
     )
