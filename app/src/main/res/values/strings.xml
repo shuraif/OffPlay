@@ -16,7 +16,6 @@
     <string name="action_view_list">Switch to list view</string>
     <string name="action_view_grid">Switch to grid view</string>
     <string name="badge_new">NEW</string>
-    <string name="cd_watched">Watched</string>
     <string name="cd_folder">Folder</string>
     <string name="cd_video_library">Video library</string>
     <string name="cd_sort_ascending">Ascending</string>

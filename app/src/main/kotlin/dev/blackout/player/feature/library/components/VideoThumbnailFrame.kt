@@ -33,7 +33,7 @@ import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.Surface1
 
 /**
- * Thumbnail (frame at 10% of duration) with the §5.1.4 overlays: duration, resolution, NEW, watched and
+ * Thumbnail (frame at 10% of duration) with the §5.1.4 overlays: duration, resolution, NEW and
  * the resume bar. The caller sizes it via [modifier].
  */
 @Composable
@@ -67,14 +67,6 @@ fun VideoThumbnailFrame(
         Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
             ResolutionTag.from(video.width, video.height)?.let { tag ->
                 OverlayPill(tag.label)
-            }
-            if (video.watched) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(R.string.cd_watched),
-                    tint = Accent,
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp),
-                )
             }
         }
 
