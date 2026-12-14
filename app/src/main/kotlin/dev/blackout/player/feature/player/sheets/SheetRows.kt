@@ -20,7 +20,10 @@ import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 
-/** A 48 dp+ radio row; disabled rows are greyed with a [reason] underneath (§5.3.1 "Unsupported by device"). */
+/**
+ * A 48 dp+ radio row; disabled rows are greyed with a [reason] underneath (§5.3.1 "Unsupported by device").
+ * [dense] is the tighter variant for side panels: still 48 dp to touch, smaller text and padding.
+ */
 @Composable
 fun RadioRow(
     label: String,
@@ -28,13 +31,14 @@ fun RadioRow(
     onClick: () -> Unit,
     enabled: Boolean = true,
     reason: String? = null,
+    dense: Boolean = false,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (dense) 48.dp else 56.dp)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = if (dense) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(
@@ -48,8 +52,12 @@ fun RadioRow(
                 disabledUnselectedColor = Divider,
             ),
         )
-        Column(Modifier.padding(start = 16.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) OnBlack else OnBlackMuted)
+        Column(Modifier.padding(start = if (dense) 12.dp else 16.dp)) {
+            Text(
+                label,
+                style = if (dense) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                color = if (enabled) OnBlack else OnBlackMuted,
+            )
             if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
         }
     }

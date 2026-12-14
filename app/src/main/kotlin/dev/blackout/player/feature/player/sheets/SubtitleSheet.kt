@@ -4,16 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.FilterChip
@@ -36,9 +37,8 @@ import dev.blackout.player.data.settings.SubtitleColor
 import dev.blackout.player.data.settings.SubtitleEdge
 import dev.blackout.player.domain.model.TrackOption
 import dev.blackout.player.feature.player.SubtitleStyle
-import dev.blackout.player.ui.components.BlackBottomSheet
 import dev.blackout.player.ui.components.BlackDivider
-import dev.blackout.player.ui.components.SectionHeader
+import dev.blackout.player.ui.components.BlackSidePanel
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -47,7 +47,10 @@ import dev.blackout.player.ui.theme.Surface1
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Off · Embedded · External (Add subtitle file…) · Delay · Style (CLAUDE.md §5.3.2). */
+/**
+ * Off · Embedded · External (Add subtitle file…) · Delay · Style (CLAUDE.md §5.3.2), as a compact panel on the right
+ * so the picture stays visible while changing size, colour or delay.
+ */
 @Suppress("LongParameterList")
 @Composable
 fun SubtitleSheet(
@@ -63,15 +66,16 @@ fun SubtitleSheet(
     onStyle: (SubtitleStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BlackBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
-            SectionHeader(stringResource(R.string.subtitles_title))
-            RadioRow(stringResource(R.string.subtitles_off), selected = off, onClick = { onSelect(null) })
+    BlackSidePanel(title = stringResource(R.string.subtitles_title), onDismiss = onDismiss) {
+        PanelHeader(stringResource(R.string.subtitles_title), onDismiss)
+        BlackDivider()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+            RadioRow(stringResource(R.string.subtitles_off), selected = off, onClick = { onSelect(null) }, dense = true)
 
             val embedded = tracks.filterNot { it.external }
             val external = tracks.filter { it.external }
             if (embedded.isNotEmpty()) {
-                SectionHeader(stringResource(R.string.subtitles_embedded))
+                CompactHeader(stringResource(R.string.subtitles_embedded))
                 embedded.forEach { track ->
                     RadioRow(
                         label = track.label,
@@ -83,14 +87,24 @@ fun SubtitleSheet(
                             else -> null
                         },
                         onClick = { onSelect(track) },
+                        dense = true,
                     )
                 }
             }
-            SectionHeader(stringResource(R.string.subtitles_external))
-            external.forEach { track -> RadioRow(track.label, track.selected, onClick = { onSelect(track) }) }
-            TextButton(onClick = onAddFile, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) {
-                Icon(Icons.Filled.UploadFile, contentDescription = null, tint = Accent)
-                Text(stringResource(R.string.subtitles_add_file), color = Accent, modifier = Modifier.padding(start = 8.dp))
+            CompactHeader(stringResource(R.string.subtitles_external))
+            external.forEach { track -> RadioRow(track.label, track.selected, onClick = { onSelect(track) }, dense = true) }
+            TextButton(
+                onClick = onAddFile,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Filled.UploadFile, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.subtitles_add_file),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Accent,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
             if (tracks.isEmpty()) {
                 Text(
@@ -101,33 +115,62 @@ fun SubtitleSheet(
                 )
             }
 
-            BlackDivider(Modifier.padding(top = 8.dp))
+            BlackDivider(Modifier.padding(top = 4.dp))
             DelayRow(delayMs, delaySupported, onDelay, onResetDelay)
 
-            BlackDivider()
+            BlackDivider(Modifier.padding(top = 4.dp))
             StyleSection(style, onStyle)
         }
     }
 }
 
 @Composable
+private fun PanelHeader(title: String, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = OnBlack,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.panel_close), tint = OnBlack)
+        }
+    }
+}
+
+@Composable
+private fun CompactHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = Accent,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
 private fun DelayRow(delayMs: Long, supported: Boolean, onDelay: (Long) -> Unit, onReset: () -> Unit) {
-    SectionHeader(stringResource(R.string.subtitles_delay))
+    CompactHeader(stringResource(R.string.subtitles_delay))
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onDelay(-100) }, enabled = supported, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Remove, stringResource(R.string.subtitles_delay_earlier), tint = if (supported) OnBlack else Divider)
         }
         Text(
             text = stringResource(R.string.subtitles_delay_value, formatDelay(delayMs)),
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             color = if (supported) OnBlack else OnBlackMuted,
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
         IconButton(onClick = { onDelay(100) }, enabled = supported, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Add, stringResource(R.string.subtitles_delay_later), tint = if (supported) OnBlack else Divider)
         }
         TextButton(onClick = onReset, enabled = supported && delayMs != 0L, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.subtitles_delay_reset), color = if (supported && delayMs != 0L) Accent else OnBlackMuted)
+            Text(
+                stringResource(R.string.subtitles_delay_reset),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (supported && delayMs != 0L) Accent else OnBlackMuted,
+            )
         }
     }
     if (!supported) {
@@ -151,16 +194,11 @@ fun formatDelay(ms: Long): String {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StyleSection(style: SubtitleStyle, onStyle: (SubtitleStyle) -> Unit) {
-    SectionHeader(stringResource(R.string.subtitles_style))
+    CompactHeader(stringResource(R.string.subtitles_style))
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.subtitles_size) + "  " + stringResource(R.string.subtitles_size_value, (style.scale * 100).roundToInt()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = OnBlack,
-        )
+        SliderLabel(R.string.subtitles_size, (style.scale * 100).roundToInt())
         Slider(
             value = style.scale,
             onValueChange = { onStyle(style.copy(scale = (it * 20).roundToInt() / 20f)) },
@@ -183,12 +221,7 @@ private fun StyleSection(style: SubtitleStyle, onStyle: (SubtitleStyle) -> Unit)
             selected = style.edge,
             onSelect = { onStyle(style.copy(edge = it)) },
         )
-        Text(
-            stringResource(R.string.subtitles_background) + "  " + stringResource(R.string.subtitles_size_value, (style.background * 100).roundToInt()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = OnBlack,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        SliderLabel(R.string.subtitles_background, (style.background * 100).roundToInt(), Modifier.padding(top = 4.dp))
         Slider(
             value = style.background,
             onValueChange = { onStyle(style.copy(background = (it * 10).roundToInt() / 10f)) },
@@ -198,18 +231,30 @@ private fun StyleSection(style: SubtitleStyle, onStyle: (SubtitleStyle) -> Unit)
     }
 }
 
+@Composable
+private fun SliderLabel(labelRes: Int, percent: Int, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium, color = OnBlack)
+        Text(
+            stringResource(R.string.subtitles_size_value, percent),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = OnBlackMuted,
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> LabeledChips(label: String, options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = OnBlack, modifier = Modifier.padding(top = 8.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = OnBlack, modifier = Modifier.padding(top = 4.dp))
+    // Chips are 32 dp tall; Material pads each to a 48 dp touch target, so spacing here stays small.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (value, res) ->
             val isSelected = value == selected
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(value) },
-                label = { Text(stringResource(res)) },
-                modifier = Modifier.heightIn(min = 48.dp),
+                label = { Text(stringResource(res), style = MaterialTheme.typography.labelMedium) },
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Surface1,
                     labelColor = OnBlack,
