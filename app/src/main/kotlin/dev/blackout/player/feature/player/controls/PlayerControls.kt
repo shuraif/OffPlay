@@ -2,14 +2,18 @@ package dev.blackout.player.feature.player.controls
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -35,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
@@ -70,7 +74,19 @@ import dev.blackout.player.ui.theme.OnBlack
 
 private val ControlSize = 48.dp
 
-/** Basic MX-style overlay: back/title/overflow on top, transport and seek bar at the bottom. */
+/** Width from which the landscape layout (title row + one bottom row with the full transport) is used. */
+private val ROOMY_WIDTH = 600.dp
+
+/**
+ * MX-style overlay (§5.2.8). The same buttons sit in the same places in both orientations: lock with audio / subtitles /
+ * overflow at the top right, aspect at the bottom left, rotate at the bottom right, and the transport centred between.
+ *
+ * Wide (landscape): one title row (back, title, lock, audio, subtitles, overflow) and one row under the seek bar: aspect,
+ * the full transport with ±N-second buttons, then speed and rotate. Narrow (a phone held upright): the title row is only
+ * back and the title, so a long name has the whole width; a second row holds speed on the left and lock / audio /
+ * subtitles / overflow on the right. The portrait transport drops the ±N-second buttons (the seek bar and double-tap
+ * still seek; TalkBack gets both as actions on the play button).
+ */
 @Composable
 fun PlayerControls(
     state: PlayerUiState,
@@ -79,40 +95,82 @@ fun PlayerControls(
     onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize()) {
-        Scrim(top = true, Modifier.align(Alignment.TopCenter))
-        Scrim(top = false, Modifier.align(Alignment.BottomCenter))
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wide = maxWidth >= ROOMY_WIDTH
+        // The second top row of a narrow layout needs a taller fade to stay readable over bright pictures.
+        Scrim(top = true, height = if (wide) 140.dp else 200.dp, Modifier.align(Alignment.TopCenter))
+        Scrim(top = false, height = 140.dp, Modifier.align(Alignment.BottomCenter))
 
-        TopBar(state.title, onBack, onOpenMenu, onAction, Modifier.align(Alignment.TopCenter))
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().safeDrawingPadding().padding(horizontal = 4.dp)) {
+            TopBar(state.title, onBack) {
+                if (wide) {
+                    LockButton(onAction)
+                    TrackButtons(onAction, onOpenMenu)
+                }
+            }
+            if (!wide) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SpeedChip(state, onAction)
+                    Spacer(Modifier.weight(1f))
+                    LockButton(onAction)
+                    TrackButtons(onAction, onOpenMenu)
+                }
+            }
+        }
 
-        Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 16.dp)) {
-            SeekBar(state, onAction)
-            Transport(state, onAction)
-            ActionRow(state, onAction)
+        Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 4.dp)) {
+            SeekBar(state, onAction, Modifier.padding(horizontal = 12.dp))
+            BottomRow(state, onAction, wide)
+        }
+        // Audio and subtitle tracks are reached from their own buttons in the top bar, so there is no tracks
+        // button here: a second one opened the same Audio sheet and looked like a duplicate.
+    }
+}
+
+/**
+ * Aspect at the start, rotate at the end, the transport centred between them (equal-weight sides keep it exactly
+ * centred). Landscape adds the ±N-second buttons and puts speed beside rotate. PiP arrives with Milestone 4.
+ */
+@Composable
+private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wide: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Start) { AspectButton(state, onAction) }
+        TransportButtons(state, onAction, seekButtons = wide)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (wide) SpeedChip(state, onAction)
+            RotateButton(onAction)
         }
     }
 }
 
-/** Lock, aspect, rotate, speed chip (§5.2.8). PiP arrives with Milestone 4. */
 @Composable
-private fun ActionRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onAction(PlayerAction.Lock) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.Lock, stringResource(R.string.player_lock), tint = OnBlack)
-        }
-        AspectButton(state, onAction)
-        IconButton(onClick = { onAction(PlayerAction.ToggleRotation) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.ScreenRotation, stringResource(R.string.player_rotate), tint = OnBlack)
-        }
-        val speedDescription = stringResource(R.string.player_speed) + " " + stringResource(R.string.speed_value, formatSpeed(state.speed))
-        TextButton(
-            onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SPEED)) },
-            modifier = Modifier.heightIn(min = ControlSize).semantics { contentDescription = speedDescription },
-        ) {
-            Text(stringResource(R.string.speed_value, formatSpeed(state.speed)), color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-        }
-        // Audio and subtitle tracks are reached from their own buttons in the top bar, so there is no tracks
-        // button here: a second one opened the same Audio sheet and looked like a duplicate.
+private fun LockButton(onAction: (PlayerAction) -> Unit) {
+    IconButton(onClick = { onAction(PlayerAction.Lock) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Lock, stringResource(R.string.player_lock), tint = OnBlack)
+    }
+}
+
+@Composable
+private fun RotateButton(onAction: (PlayerAction) -> Unit) {
+    IconButton(onClick = { onAction(PlayerAction.ToggleRotation) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.ScreenRotation, stringResource(R.string.player_rotate), tint = OnBlack)
+    }
+}
+
+@Composable
+private fun SpeedChip(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    val value = stringResource(R.string.speed_value, formatSpeed(state.speed))
+    val description = stringResource(R.string.player_speed) + " " + value
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = ControlSize, minHeight = ControlSize)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SPEED)) })
+            .padding(horizontal = 4.dp)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(value, color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     }
 }
 
@@ -152,22 +210,19 @@ private fun AspectButton(state: PlayerUiState, onAction: (PlayerAction) -> Unit)
 
 /** The only gradient allowed: black scrim fading 70% → 0% (CLAUDE.md §7.1). */
 @Composable
-private fun Scrim(top: Boolean, modifier: Modifier) {
+private fun Scrim(top: Boolean, height: Dp, modifier: Modifier) {
     val colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
     Box(
         modifier
             .fillMaxWidth()
-            .size(width = 0.dp, height = 140.dp)
+            .size(width = 0.dp, height = height)
             .background(Brush.verticalGradient(if (top) colors else colors.reversed())),
     )
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, onAction: (PlayerAction) -> Unit, modifier: Modifier) {
-    Row(
-        modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, Modifier.size(ControlSize)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), tint = OnBlack)
         }
@@ -179,44 +234,50 @@ private fun TopBar(title: String, onBack: () -> Unit, onOpenMenu: () -> Unit, on
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )
-        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.Audiotrack, stringResource(R.string.audio_title), tint = OnBlack)
+        trailing()
+    }
+}
+
+/** Audio tracks, subtitles and the overflow menu (play as audio, decoder). */
+@Composable
+private fun TrackButtons(onAction: (PlayerAction) -> Unit, onOpenMenu: () -> Unit) {
+    IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Audiotrack, stringResource(R.string.audio_title), tint = OnBlack)
+    }
+    IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SUBTITLES)) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Subtitles, stringResource(R.string.subtitles_title), tint = OnBlack)
+    }
+    Box {
+        var menu by remember { mutableStateOf(false) }
+        fun setMenu(open: Boolean) {
+            menu = open
+            onAction(PlayerAction.MenuOpen(open))
         }
-        IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SUBTITLES)) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.Subtitles, stringResource(R.string.subtitles_title), tint = OnBlack)
+        IconButton(onClick = { setMenu(true) }, Modifier.size(ControlSize)) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
         }
-        Box {
-            var menu by remember { mutableStateOf(false) }
-            fun setMenu(open: Boolean) {
-                menu = open
-                onAction(PlayerAction.MenuOpen(open))
-            }
-            IconButton(onClick = { setMenu(true) }, Modifier.size(ControlSize)) {
-                Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
-            }
-            BlackDropdownMenu(expanded = menu, onDismiss = { setMenu(false) }) {
-                BlackMenuItem(stringResource(R.string.player_play_as_audio), onClick = {
-                    setMenu(false)
-                    onAction(PlayerAction.PlayAsAudio)
-                })
-                BlackMenuItem(stringResource(R.string.decoder_title), onClick = {
-                    setMenu(false)
-                    onOpenMenu()
-                })
-            }
+        BlackDropdownMenu(expanded = menu, onDismiss = { setMenu(false) }) {
+            BlackMenuItem(stringResource(R.string.player_play_as_audio), onClick = {
+                setMenu(false)
+                onAction(PlayerAction.PlayAsAudio)
+            })
+            BlackMenuItem(stringResource(R.string.decoder_title), onClick = {
+                setMenu(false)
+                onOpenMenu()
+            })
         }
     }
 }
 
 @Composable
-private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit, modifier: Modifier = Modifier) {
     var dragValue by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     val duration = state.durationMs.coerceAtLeast(1L)
     val shown = if (dragging) dragValue else state.positionMs.coerceIn(0L, duration).toFloat()
     val seekBarLabel = stringResource(R.string.player_seek_bar)
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         TimeText(shown.toLong())
         Slider(
             value = shown,
@@ -255,27 +316,41 @@ private fun TimeText(ms: Long) {
     )
 }
 
+/**
+ * Previous, (rewind), play/pause, (forward), next. Without [seekButtons] the ±N-second seeks are TalkBack actions on the
+ * play button instead, so screen-reader users keep them (§7.3).
+ */
 @Composable
-private fun Transport(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        ControlButton(Icons.Filled.SkipPrevious, R.string.player_previous, enabled = true) { onAction(PlayerAction.Previous) }
-        val step = state.seekStepSec
-        ControlButton(Icons.Filled.FastRewind, R.string.player_rewind, step) {
-            onAction(PlayerAction.SeekBy(-step * 1000L))
-        }
-        val (icon, label) = when {
-            state.isEnded -> Icons.Filled.Replay to R.string.player_replay
-            state.isPlaying -> Icons.Filled.Pause to R.string.player_pause
-            else -> Icons.Filled.PlayArrow to R.string.player_play
-        }
-        IconButton(onClick = { onAction(PlayerAction.TogglePlay) }, Modifier.size(64.dp)) {
-            Icon(icon, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp))
-        }
-        ControlButton(Icons.Filled.FastForward, R.string.player_forward, step) {
-            onAction(PlayerAction.SeekBy(step * 1000L))
-        }
-        ControlButton(Icons.Filled.SkipNext, R.string.player_next, enabled = state.hasNext) { onAction(PlayerAction.Next) }
+private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> Unit, seekButtons: Boolean) {
+    val step = state.seekStepSec
+    ControlButton(Icons.Filled.SkipPrevious, R.string.player_previous, enabled = true) { onAction(PlayerAction.Previous) }
+    if (seekButtons) {
+        ControlButton(Icons.Filled.FastRewind, R.string.player_rewind, step) { onAction(PlayerAction.SeekBy(-step * 1000L)) }
     }
+    val (icon, label) = when {
+        state.isEnded -> Icons.Filled.Replay to R.string.player_replay
+        state.isPlaying -> Icons.Filled.Pause to R.string.player_pause
+        else -> Icons.Filled.PlayArrow to R.string.player_play
+    }
+    val rewindLabel = stringResource(R.string.player_rewind, step)
+    val forwardLabel = stringResource(R.string.player_forward, step)
+    IconButton(
+        onClick = { onAction(PlayerAction.TogglePlay) },
+        modifier = Modifier.size(64.dp).semantics {
+            if (!seekButtons) {
+                customActions = listOf(
+                    CustomAccessibilityAction(rewindLabel) { onAction(PlayerAction.SeekBy(-step * 1000L)); true },
+                    CustomAccessibilityAction(forwardLabel) { onAction(PlayerAction.SeekBy(step * 1000L)); true },
+                )
+            }
+        },
+    ) {
+        Icon(icon, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp))
+    }
+    if (seekButtons) {
+        ControlButton(Icons.Filled.FastForward, R.string.player_forward, step) { onAction(PlayerAction.SeekBy(step * 1000L)) }
+    }
+    ControlButton(Icons.Filled.SkipNext, R.string.player_next, enabled = state.hasNext) { onAction(PlayerAction.Next) }
 }
 
 @Composable
