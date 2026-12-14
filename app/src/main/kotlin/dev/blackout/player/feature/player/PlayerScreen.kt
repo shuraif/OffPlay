@@ -75,6 +75,7 @@ import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.feature.player.controls.DoubleTapFeedback
 import dev.blackout.player.feature.player.controls.InfoPill
 import dev.blackout.player.feature.player.controls.PlayerControls
+import dev.blackout.player.feature.player.controls.PlayerSnackbarHost
 import dev.blackout.player.feature.player.controls.ResetZoomChip
 import dev.blackout.player.feature.player.controls.UnlockButton
 import dev.blackout.player.feature.player.controls.formatZoom
@@ -98,7 +99,6 @@ import dev.blackout.player.feature.player.surface.VideoRotation
 import dev.blackout.player.feature.player.surface.VideoSurface
 import dev.blackout.player.playback.AudioBoostMath
 import dev.blackout.player.ui.components.BlackDialog
-import dev.blackout.player.ui.components.BlackSnackbarHost
 import dev.blackout.player.ui.theme.Accent
 
 @Composable
@@ -282,7 +282,14 @@ fun PlayerScreen(
 
         if (state.locked) LockLayer(state, onAction)
 
-        BlackSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        // Lifted above the bottom controls while they are visible, so the pill never covers the seek bar.
+        PlayerSnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (state.controlsVisible && !state.locked) CONTROLS_HEIGHT else 16.dp),
+        )
     }
 
     PlayerSheets(state, onAction, onPickSubtitle)
