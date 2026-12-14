@@ -134,6 +134,7 @@ class PlayerViewModel @Inject constructor(
     /** Sideloaded subtitle files for the current media item, by external id (`ext:N`). */
     private val loadedSubtitles = LinkedHashMap<String, LoadedSubtitle>()
     private var nextSubtitleId = 0
+    private var subtitleAttachCount = 0
     /** The item whose saved choices were applied, so they are applied once per item. */
     private var choicesAppliedFor: String? = null
     private var currentKey: String? = null
@@ -709,8 +710,11 @@ class PlayerViewModel @Inject constructor(
                 .build()
         }
         val extras = Bundle(item.requestMetadata.extras ?: Bundle.EMPTY).also { SubtitleExtras.write(it, configs) }
+        // On device, re-attaching with an unchanged item left the added subtitle track missing from the player (tracks=[]).
+        // A unique custom cache key per attach made the track appear and render; the key is not used for caching here.
         val updated = item.buildUpon()
             .setSubtitleConfigurations(configs)
+            .setCustomCacheKey("subs-${++subtitleAttachCount}")
             .setRequestMetadata(item.requestMetadata.buildUpon().setExtras(extras).build())
             .build()
         val position = p.currentPosition
