@@ -43,7 +43,6 @@ import dev.blackout.player.feature.player.sheets.labelRes
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.components.BlackTopBar
 import dev.blackout.player.ui.components.SettingsChoiceDialog
-import dev.blackout.player.ui.components.SettingsRadioGroup
 import dev.blackout.player.ui.components.SettingsChoiceRow
 import dev.blackout.player.ui.components.SettingsGroup
 import dev.blackout.player.ui.components.SettingsRowDivider
@@ -126,12 +125,17 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                     picker = Picker.ASPECT
                 }
                 SettingsRowDivider()
-                SettingsRadioGroup(
+                // On: the seek bar counts down the time left. Off (the default): it shows the video's length. The
+                // subtext says which of the two the player is showing now.
+                val showRemaining = state.timeDisplay == TimeDisplay.REMAINING
+                SettingsSwitchRow(
                     icon = Icons.Filled.Schedule,
-                    title = stringResource(R.string.settings_time_display),
-                    options = TimeDisplay.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
-                    selected = state.timeDisplay,
-                    onSelect = { onAction(SettingsAction.SetTimeDisplay(it)) },
+                    title = stringResource(R.string.settings_show_remaining),
+                    summary = stringResource(if (showRemaining) R.string.settings_show_remaining_on else R.string.settings_show_remaining_off),
+                    checked = showRemaining,
+                    onCheckedChange = { on ->
+                        onAction(SettingsAction.SetTimeDisplay(if (on) TimeDisplay.REMAINING else TimeDisplay.TOTAL))
+                    },
                 )
             }
 
@@ -247,16 +251,6 @@ private fun AspectButton.labelRes(): Int = when (this) {
 private fun AspectButton.descriptionRes(): Int = when (this) {
     AspectButton.MODES -> R.string.aspect_button_modes_desc
     AspectButton.RATIOS -> R.string.aspect_button_ratios_desc
-}
-
-private fun TimeDisplay.labelRes(): Int = when (this) {
-    TimeDisplay.TOTAL -> R.string.time_display_total
-    TimeDisplay.REMAINING -> R.string.time_display_remaining
-}
-
-private fun TimeDisplay.descriptionRes(): Int = when (this) {
-    TimeDisplay.TOTAL -> R.string.time_display_total_desc
-    TimeDisplay.REMAINING -> R.string.time_display_remaining_desc
 }
 
 private fun UnlockMode.labelRes(): Int = when (this) {

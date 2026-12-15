@@ -92,49 +92,6 @@ private fun RowText(title: String, summary: String?, modifier: Modifier) {
     }
 }
 
-/**
- * A setting with a few choices shown inline as radio buttons, so no dialog opens. The first choice in [options] is the
- * default; each option has a label and a one-line description.
- */
-@Composable
-fun <T> SettingsRadioGroup(
-    icon: ImageVector,
-    title: String,
-    options: List<Triple<T, String, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        RowIcon(icon)
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = OnBlack)
-            options.forEach { (value, label, description) ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = value == selected, role = Role.RadioButton, onClick = { onSelect(value) })
-                        .padding(end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = value == selected,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = OnBlackMuted),
-                    )
-                    Column(Modifier.padding(start = 8.dp)) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = OnBlack)
-                        Text(description, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** A row that opens a choice; [value] is the current choice, shown under the title. */
 @Composable
 fun SettingsChoiceRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
