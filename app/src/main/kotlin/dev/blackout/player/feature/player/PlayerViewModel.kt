@@ -133,7 +133,6 @@ class PlayerViewModel @Inject constructor(
     private var playAsAudioRequested = false
     /** Video was turned off because the app went to the background; turn it back on when it returns. */
     private var videoDisabledForBackground = false
-    private var menuOpen = false
 
     /** Sideloaded subtitle files for the current media item, by external id (`ext:N`). */
     private val loadedSubtitles = LinkedHashMap<String, LoadedSubtitle>()
@@ -544,10 +543,6 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.PlayAsAudio -> playAsAudio()
             is PlayerAction.AppBackgrounded -> onBackgrounded(action.screenOff)
             PlayerAction.AppForegrounded -> onForegrounded()
-            is PlayerAction.MenuOpen -> {
-                menuOpen = action.open
-                if (action.open) hideJob?.cancel() else scheduleHide()
-            }
             is PlayerAction.VolumeKey -> {
                 val step = volume.stepFraction()
                 setVolumeLevel(_state.value.volumeLevel + if (action.up) step else -step)
@@ -952,7 +947,7 @@ class PlayerViewModel @Inject constructor(
         hideJob = viewModelScope.launch {
             delay(AUTO_HIDE_MS)
             val s = _state.value
-            if (!dragging && !menuOpen && s.sheet == null && s.isPlaying && s.error == null && s.resumePromptMs == null) {
+            if (!dragging && s.sheet == null && s.isPlaying && s.error == null && s.resumePromptMs == null) {
                 _state.update { it.copy(controlsVisible = false) }
             }
         }

@@ -273,7 +273,7 @@ fun PlayerScreen(
         }
 
         AnimatedVisibility(state.controlsVisible && state.error == null && !state.locked, enter = fadeIn(), exit = fadeOut()) {
-            PlayerControls(state, onAction, onBack, onOpenMenu = { onAction(PlayerAction.OpenSheet(PlayerSheet.DECODER)) })
+            PlayerControls(state, onAction, onBack)
         }
 
         Indicators(state, onAction)

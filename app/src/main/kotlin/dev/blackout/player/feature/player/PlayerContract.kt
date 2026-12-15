@@ -160,7 +160,6 @@ sealed interface PlayerAction {
     data class AppBackgrounded(val screenOff: Boolean) : PlayerAction
     data object AppForegrounded : PlayerAction
     /** The top bar's More menu is open, so the controls must not auto-hide under it. */
-    data class MenuOpen(val open: Boolean) : PlayerAction
 }
 
 sealed interface PlayerEffect {
