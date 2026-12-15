@@ -6,6 +6,7 @@ import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.data.settings.Settings
+import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.data.settings.toSettings
 import dev.blackout.player.domain.model.FolderSort
 import dev.blackout.player.domain.model.FolderSortField
@@ -41,6 +42,14 @@ class SettingsMappingTest {
         assertEquals(AspectButton.RATIOS, saved.toSettings().aspectButton)
         val junk = mutablePreferencesOf(stringPreferencesKey("aspectButton") to "SQUARE")
         assertEquals(AspectButton.MODES, junk.toSettings().aspectButton)
+    }
+
+    @Test fun `time display defaults to total and survives a round trip`() {
+        assertEquals(TimeDisplay.TOTAL, mutablePreferencesOf().toSettings().timeDisplay)
+        val saved = mutablePreferencesOf(stringPreferencesKey("timeDisplay") to TimeDisplay.REMAINING.name)
+        assertEquals(TimeDisplay.REMAINING, saved.toSettings().timeDisplay)
+        val junk = mutablePreferencesOf(stringPreferencesKey("timeDisplay") to "BACKWARDS")
+        assertEquals(TimeDisplay.TOTAL, junk.toSettings().timeDisplay)
     }
 
     @Test fun `sort encode decode round trips`() {

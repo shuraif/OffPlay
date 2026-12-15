@@ -64,6 +64,7 @@ import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.data.settings.AspectButton as AspectButtonSetting
 import dev.blackout.player.data.settings.DecoderMode
+import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.feature.player.PlayerAction
 import dev.blackout.player.feature.player.PlayerSheet
 import dev.blackout.player.feature.player.PlayerUiState
@@ -299,7 +300,7 @@ private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit, modi
     val seekBarLabel = stringResource(R.string.player_seek_bar)
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        TimeText(shown.toLong())
+        TimeText(TimeFormat.duration(shown.toLong()))
         Slider(
             value = shown,
             onValueChange = {
@@ -328,14 +329,17 @@ private fun SeekBar(state: PlayerUiState, onAction: (PlayerAction) -> Unit, modi
             ),
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = seekBarLabel },
         )
-        TimeText(state.durationMs)
+        // Right-hand time: the total length, or the time left counting down (a saved setting). Without a known length
+        // there is nothing to count down from, so it stays at 0:00 either way.
+        val left = state.timeDisplay == TimeDisplay.REMAINING && state.durationMs > 0
+        TimeText(if (left) TimeFormat.remaining(state.durationMs - shown.toLong()) else TimeFormat.duration(state.durationMs))
     }
 }
 
 @Composable
-private fun TimeText(ms: Long) {
+private fun TimeText(text: String) {
     Text(
-        text = TimeFormat.duration(ms),
+        text = text,
         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         color = OnBlack,
     )

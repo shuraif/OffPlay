@@ -29,6 +29,7 @@ class SettingsViewModel @Inject constructor(
                 rememberBrightness = it.rememberBrightness,
                 unlockMode = it.unlockMode,
                 aspectButton = it.aspectButton,
+                timeDisplay = it.timeDisplay,
                 newBadgeDays = it.newBadgeDays,
             )
         }
@@ -47,6 +48,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetRememberBrightness -> settings.setRememberBrightness(action.enabled)
                 is SettingsAction.SetUnlockMode -> settings.setUnlockMode(action.mode)
                 is SettingsAction.SetAspectButton -> settings.setAspectButton(action.mode)
+                is SettingsAction.SetTimeDisplay -> settings.setTimeDisplay(action.mode)
                 is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
             }
         }

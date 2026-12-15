@@ -18,6 +18,17 @@ object TimeFormat {
         }
     }
 
+    /**
+     * Time left, counting down: `−1:10`, `−1:02:03` (true minus sign). It rounds *up* to the next second, while the
+     * elapsed time rounds down, so the two always add up to the length (`0:31` with `−0:59` in a 1:30 video). Nothing
+     * left is shown without a sign (`0:00`), so the end of a video does not read as `−0:00`.
+     */
+    fun remaining(ms: Long): String {
+        val left = ms.coerceAtLeast(0L)
+        if (left == 0L) return duration(0L)
+        return "\u2212" + duration((left + 999L) / 1000L * 1000L)
+    }
+
     /** `+00:32` / `−01:10` (true minus sign) / `+1:02:03` for the seek-scrub delta. */
     fun signedDelta(ms: Long): String {
         val sign = if (ms < 0) "\u2212" else "+"

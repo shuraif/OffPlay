@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.runtime.Composable
@@ -35,12 +36,14 @@ import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
+import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.data.settings.UnlockMode
 import dev.blackout.player.domain.model.NewVideoPolicy
 import dev.blackout.player.feature.player.sheets.labelRes
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.components.BlackTopBar
 import dev.blackout.player.ui.components.SettingsChoiceDialog
+import dev.blackout.player.ui.components.SettingsRadioGroup
 import dev.blackout.player.ui.components.SettingsChoiceRow
 import dev.blackout.player.ui.components.SettingsGroup
 import dev.blackout.player.ui.components.SettingsRowDivider
@@ -122,6 +125,14 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                 SettingsChoiceRow(Icons.Filled.AspectRatio, stringResource(R.string.settings_aspect_button), stringResource(state.aspectButton.labelRes())) {
                     picker = Picker.ASPECT
                 }
+                SettingsRowDivider()
+                SettingsRadioGroup(
+                    icon = Icons.Filled.Schedule,
+                    title = stringResource(R.string.settings_time_display),
+                    options = TimeDisplay.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
+                    selected = state.timeDisplay,
+                    onSelect = { onAction(SettingsAction.SetTimeDisplay(it)) },
+                )
             }
 
             SettingsGroup(stringResource(R.string.settings_group_library)) {
@@ -236,6 +247,16 @@ private fun AspectButton.labelRes(): Int = when (this) {
 private fun AspectButton.descriptionRes(): Int = when (this) {
     AspectButton.MODES -> R.string.aspect_button_modes_desc
     AspectButton.RATIOS -> R.string.aspect_button_ratios_desc
+}
+
+private fun TimeDisplay.labelRes(): Int = when (this) {
+    TimeDisplay.TOTAL -> R.string.time_display_total
+    TimeDisplay.REMAINING -> R.string.time_display_remaining
+}
+
+private fun TimeDisplay.descriptionRes(): Int = when (this) {
+    TimeDisplay.TOTAL -> R.string.time_display_total_desc
+    TimeDisplay.REMAINING -> R.string.time_display_remaining_desc
 }
 
 private fun UnlockMode.labelRes(): Int = when (this) {

@@ -31,4 +31,5 @@ internal object SettingsKeys {
     val seekWhileDragging = booleanPreferencesKey("seekWhileDragging")
     val longPressSpeed = booleanPreferencesKey("longPressSpeed")
     val aspectButton = stringPreferencesKey("aspectButton")
+    val timeDisplay = stringPreferencesKey("timeDisplay")
 }
