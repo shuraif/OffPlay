@@ -1,12 +1,15 @@
 package dev.blackout.player.feature.library.videos
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
@@ -97,20 +100,27 @@ fun FolderVideosScreen(
             })
         },
     ) { padding ->
-        if (!state.isLoading && state.videos.isEmpty()) {
-            EmptyState(stringResource(R.string.empty_folder_videos), Modifier.fillMaxSize())
-        } else {
-            VideoCollection(
-                videos = state.videos,
-                newIds = state.newIds,
-                viewMode = state.viewMode,
-                // While selecting, a tap toggles instead of playing.
-                onVideoClick = { if (selection.isActive) onSelection(VideoActionsAction.Toggle(it)) else onPlay(it) },
-                onVideoLongClick = { onSelection(VideoActionsAction.LongPress(it)) },
-                selectedIds = selection.ids.takeIf { selection.isActive },
-                contentPadding = padding,
-                modifier = Modifier.fillMaxSize(),
-            )
+        // Pull down to re-scan the library, like the folders screen (§5.1.3).
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(FolderVideosAction.Refresh) },
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            if (!state.isLoading && state.videos.isEmpty()) {
+                EmptyState(stringResource(R.string.empty_folder_videos), Modifier.fillMaxSize())
+            } else {
+                VideoCollection(
+                    videos = state.videos,
+                    newIds = state.newIds,
+                    viewMode = state.viewMode,
+                    // While selecting, a tap toggles instead of playing.
+                    onVideoClick = { if (selection.isActive) onSelection(VideoActionsAction.Toggle(it)) else onPlay(it) },
+                    onVideoLongClick = { onSelection(VideoActionsAction.LongPress(it)) },
+                    selectedIds = selection.ids.takeIf { selection.isActive },
+                    contentPadding = PaddingValues(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 

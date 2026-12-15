@@ -14,11 +14,14 @@ import dev.blackout.player.domain.model.NewVideoPolicy
 import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
 import dev.blackout.player.domain.usecase.ObserveLibraryUseCase
+import dev.blackout.player.domain.usecase.RefreshLibraryUseCase
 import dev.blackout.player.navigation.FolderVideosRoute
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,6 +30,7 @@ class FolderVideosViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeLibrary: ObserveLibraryUseCase,
     private val getVideos: GetVideosInFolderUseCase,
+    private val refreshLibrary: RefreshLibraryUseCase,
     private val settings: SettingsRepository,
     private val clock: Clock,
     fileActions: MediaFileActions,
@@ -36,12 +40,15 @@ class FolderVideosViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<FolderVideosRoute>()
     val folderName: String = route.folderName
 
+    private val refreshing = MutableStateFlow(false)
+
     val state: StateFlow<FolderVideosUiState> =
-        combine(observeLibrary(), settings.settings) { all, prefs ->
+        combine(observeLibrary(), settings.settings, refreshing) { all, prefs, isRefreshing ->
             val videos = getVideos(all, route.folderId, prefs.videoSort)
             val now = clock.nowSec()
             FolderVideosUiState(
                 isLoading = false,
+                isRefreshing = isRefreshing,
                 videos = videos,
                 newIds = videos.filter { NewVideoPolicy.isNew(it, now, prefs.newBadgeDays) }.map { it.id }.toSet(),
                 sort = prefs.videoSort,
@@ -55,6 +62,15 @@ class FolderVideosViewModel @Inject constructor(
     fun onAction(action: FolderVideosAction) {
         when (action) {
             is FolderVideosAction.SortChanged -> viewModelScope.launch { settings.setVideoSort(action.sort) }
+            // Same as the folders screen: re-query MediaStore; the list updates through the library flow.
+            FolderVideosAction.Refresh -> viewModelScope.launch {
+                refreshing.update { true }
+                try {
+                    refreshLibrary()
+                } finally {
+                    refreshing.update { false }
+                }
+            }
             FolderVideosAction.ToggleViewMode -> viewModelScope.launch {
                 val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
                 settings.setLibraryViewMode(next)
