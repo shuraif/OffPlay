@@ -71,6 +71,9 @@
 
     <!-- Decoder -->
     <string name="decoder_title">Decoder</string>
+    <string name="decoder_short_hardware">HW</string>
+    <string name="decoder_short_software">SW</string>
+    <string name="player_decoder_current">Decoder: %s</string>
     <string name="decoder_hardware">Hardware</string>
     <string name="decoder_hardware_desc">Video is decoded only by the phone\'s hardware. Smooth and cool, but some files will not play. Sound keeps working in both modes.</string>
     <string name="decoder_software">Software</string>

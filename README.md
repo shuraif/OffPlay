@@ -1,6 +1,6 @@
 # OffPlay
 
-An offline-first, ad-free, true-black video player for Android, in the spirit of classic MX Player.
+An offline-first, ad-free, true-black, gesture-driven video player for Android.
 
 - No `INTERNET` permission, no ads, no analytics, no telemetry.
 - Plays local files only: MKV, MP4, WebM, TS and more, with DTS, TrueHD and E-AC-3 audio, and software decoding of H.264/HEVC (including 10-bit) via FFmpeg when the device can't.
