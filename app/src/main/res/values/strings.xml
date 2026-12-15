@@ -134,11 +134,9 @@
     <string name="aspect_switch_to_modes">Switch to modes</string>
     <string name="aspect_switch_to_ratios">Switch to ratios</string>
     <string name="settings_aspect_button">Aspect button</string>
-    <string name="settings_time_display">Time on the seek bar</string>
-    <string name="time_display_total">Total length</string>
-    <string name="time_display_total_desc">Shows how long the video is, on the right of the seek bar.</string>
-    <string name="time_display_remaining">Remaining time</string>
-    <string name="time_display_remaining_desc">Shows how much is left, counting down with a minus sign.</string>
+    <string name="settings_show_remaining">Show remaining time</string>
+    <string name="settings_show_remaining_on">The player shows the time left, counting down.</string>
+    <string name="settings_show_remaining_off">The player shows the video\'s total length.</string>
     <string name="aspect_button_modes">Modes</string>
     <string name="aspect_button_modes_desc">Fit, Crop, Stretch and 100%.</string>
     <string name="aspect_button_ratios">Ratios</string>
