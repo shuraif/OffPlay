@@ -32,4 +32,5 @@ internal object SettingsKeys {
     val longPressSpeed = booleanPreferencesKey("longPressSpeed")
     val aspectButton = stringPreferencesKey("aspectButton")
     val timeDisplay = stringPreferencesKey("timeDisplay")
+    val gestureTutorialSeen = booleanPreferencesKey("gestureTutorialSeen")
 }

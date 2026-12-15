@@ -73,6 +73,7 @@ import dev.blackout.player.core.permissions.NotificationPermission
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.feature.player.controls.DoubleTapFeedback
+import dev.blackout.player.feature.player.controls.GestureTutorial
 import dev.blackout.player.feature.player.controls.InfoPill
 import dev.blackout.player.feature.player.controls.PlayerControls
 import dev.blackout.player.feature.player.controls.PlayerSnackbarHost
@@ -282,6 +283,15 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 PlayerErrorView(error, state.audioOnlyAvailable, onAction, onGrantAccess)
             }
+        }
+
+        state.tutorial?.let { progress ->
+            GestureTutorial(
+                progress = progress,
+                seekStepSec = state.seekStepSec,
+                onNext = { onAction(PlayerAction.TutorialNext) },
+                onSkip = { onAction(PlayerAction.TutorialSkip) },
+            )
         }
 
         if (state.locked) LockLayer(state, onAction)

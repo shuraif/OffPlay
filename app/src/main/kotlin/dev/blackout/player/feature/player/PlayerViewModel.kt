@@ -7,6 +7,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import dev.blackout.player.feature.player.gesture.TutorialPolicy
+import dev.blackout.player.feature.player.gesture.TutorialSteps
+import dev.blackout.player.feature.player.gesture.TutorialStep
+import dev.blackout.player.feature.player.gesture.TutorialProgress
+import dev.blackout.player.feature.player.gesture.TutorialEvent
 import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.feature.player.surface.VideoRotation
 import androidx.media3.common.MediaItem
@@ -142,6 +147,11 @@ class PlayerViewModel @Inject constructor(
     private var choicesAppliedFor: String? = null
     private var currentKey: String? = null
     private var currentDurationMs = 0L
+    /** Mirrors the saved flag; the tutorial is offered at most once per session even before the save lands. */
+    private var tutorialSeen = true
+    /** Was the video playing when the tutorial paused it, and where; restored when the tutorial ends. */
+    private var tutorialResumePlayback = false
+    private var tutorialStartPositionMs = 0L
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = syncFrom(player)
@@ -187,6 +197,7 @@ class PlayerViewModel @Inject constructor(
         defaultSpeed = prefs.defaultSpeed
         keepBoost = prefs.keepBoost
         backgroundPlay = prefs.backgroundPlay
+        tutorialSeen = prefs.gestureTutorialSeen
         _state.update {
             // A mode from the other set (e.g. Fit while the button now cycles ratios) starts the chosen set over.
             val aspectMode = if (it.aspectMode in AspectMode.setOf(prefs.aspectButton)) it.aspectMode else AspectMode.startOf(prefs.aspectButton)
@@ -347,6 +358,57 @@ class PlayerViewModel @Inject constructor(
             )
         }
         if (p.isPlaying) scheduleHide()
+        maybeShowTutorial()
+    }
+
+    private fun maybeShowTutorial() {
+        val s = _state.value
+        if (s.tutorial != null) return
+        val show = TutorialPolicy.shouldShow(
+            seen = tutorialSeen,
+            isPlaying = s.isPlaying,
+            hasError = s.error != null,
+            resumePromptOpen = s.resumePromptMs != null,
+            partialWarningOpen = s.partialWarning != null,
+            sheetOpen = s.sheet != null,
+            locked = s.locked,
+        )
+        if (!show) return
+        tutorialSeen = true // once per session, even if the save at the end is slow
+        hideJob?.cancel()
+        // Paused for the whole tutorial, so practising scrubs and double-taps does not lose the viewer's place.
+        val p = _player.value
+        tutorialResumePlayback = p?.isPlaying == true
+        tutorialStartPositionMs = p?.currentPosition ?: 0L
+        p?.pause()
+        _state.update { it.copy(tutorial = TutorialSteps.start(it.unlockOnLongPress), controlsVisible = false) }
+    }
+
+    /** A real gesture while the tutorial runs: completes the current step if it is that step's gesture. */
+    private fun onTutorialEvent(event: TutorialEvent) {
+        val progress = _state.value.tutorial ?: return
+        updateTutorial(TutorialSteps.onEvent(progress, event))
+    }
+
+    private fun updateTutorial(next: TutorialProgress) {
+        if (next.finished) {
+            finishTutorial()
+            return
+        }
+        // The aspect step needs the aspect button on screen; every other step teaches on the bare video.
+        val showControls = next.current == TutorialStep.ASPECT_LONG_PRESS
+        hideJob?.cancel()
+        _state.update { it.copy(tutorial = next, controlsVisible = showControls) }
+    }
+
+    /** End of the tutorial (last step or Skip): back to where the viewer was, zoom reset, saved as seen. */
+    private fun finishTutorial() {
+        val p = _player.value
+        _state.update { it.copy(tutorial = null, zoom = ZoomValues(), controlsVisible = false) }
+        p?.seekTo(tutorialStartPositionMs)
+        if (tutorialResumePlayback) p?.play()
+        tutorialResumePlayback = false
+        viewModelScope.launch { settings.setGestureTutorialSeen(true) }
     }
 
     // ---------------- new media item: reset per-video state, restore saved choices ----------------
@@ -462,7 +524,9 @@ class PlayerViewModel @Inject constructor(
                 showControls()
             }
             PlayerAction.ToggleControls ->
-                if (_state.value.controlsVisible) hideControls() else showControls()
+                // During the tutorial a single tap is counted; the steps decide whether the controls show.
+                if (_state.value.tutorial != null) onTutorialEvent(TutorialEvent.TAP)
+                else if (_state.value.controlsVisible) hideControls() else showControls()
             PlayerAction.Next -> p?.seekToNextMediaItem().also { showControls() }
             PlayerAction.Previous -> p?.let { prev ->
                 // Standard player behaviour: restart the item first, go back only near the start.
@@ -497,22 +561,41 @@ class PlayerViewModel @Inject constructor(
             PlayerAction.StartOver -> p?.seekTo(0)
             PlayerAction.ResumeFromPrompt -> resolvePrompt(resume = true)
             PlayerAction.DeclineResumePrompt -> resolvePrompt(resume = false)
-            is PlayerAction.BrightnessGesture -> showLevel(LevelKind.BRIGHTNESS, BrightnessMath.percent(action.fraction))
-            is PlayerAction.VolumeGesture -> setVolumeLevel(action.level)
+            is PlayerAction.BrightnessGesture -> {
+                showLevel(LevelKind.BRIGHTNESS, BrightnessMath.percent(action.fraction))
+                onTutorialEvent(TutorialEvent.BRIGHTNESS)
+            }
+            is PlayerAction.VolumeGesture -> {
+                setVolumeLevel(action.level)
+                onTutorialEvent(TutorialEvent.VOLUME)
+            }
             PlayerAction.LevelGestureEnded -> scheduleIndicatorHide()
             is PlayerAction.ScrubChanged -> onScrubChanged(action.targetMs, action.deltaMs)
-            is PlayerAction.ScrubCommit -> onScrubEnd(commitTo = action.targetMs)
+            is PlayerAction.ScrubCommit -> {
+                onScrubEnd(commitTo = action.targetMs)
+                onTutorialEvent(TutorialEvent.SCRUB)
+            }
             PlayerAction.ScrubCancelled -> onScrubEnd(commitTo = null)
             // Fired while the screen is closing, when viewModelScope is about to be cancelled: write from the app scope.
             is PlayerAction.PersistBrightness -> if (rememberBrightness) {
                 appScope.launch { settings.setLastBrightness(action.fraction) }
             }
-            is PlayerAction.DoubleTap -> onDoubleTap(action.zone, action.count)
+            is PlayerAction.DoubleTap -> {
+                // While the tutorial runs the video stays paused: a double-tap in the middle is counted, not acted on.
+                if (_state.value.tutorial == null || action.zone != TapZone.CENTER) onDoubleTap(action.zone, action.count)
+                onTutorialEvent(if (action.zone == TapZone.CENTER) TutorialEvent.DOUBLE_TAP_CENTER else TutorialEvent.DOUBLE_TAP_SIDE)
+            }
             is PlayerAction.ZoomChanged -> _state.update { it.copy(zoom = action.zoom) }
-            is PlayerAction.Pinching -> _state.update { it.copy(pinching = action.active) }
+            is PlayerAction.Pinching -> {
+                _state.update { it.copy(pinching = action.active) }
+                if (!action.active) onTutorialEvent(TutorialEvent.PINCH)
+            }
             PlayerAction.ResetZoom -> _state.update { it.copy(zoom = ZoomValues()) }
             PlayerAction.CycleAspect -> cycleAspect()
-            PlayerAction.SwitchAspectSet -> switchAspectSet()
+            PlayerAction.SwitchAspectSet -> {
+                switchAspectSet()
+                onTutorialEvent(TutorialEvent.ASPECT_LONG_PRESS)
+            }
             PlayerAction.Lock -> {
                 hideJob?.cancel()
                 _state.update { it.copy(locked = true, controlsVisible = false, sheet = null) }
@@ -529,6 +612,8 @@ class PlayerViewModel @Inject constructor(
                 val (w, h) = VideoRotation.displayed(it.videoWidth, it.videoHeight, it.unappliedRotation)
                 it.copy(forcedLandscape = VideoRotation.nextForcedLandscape(it.forcedLandscape, w, h))
             }
+            PlayerAction.TutorialNext -> _state.value.tutorial?.let { updateTutorial(TutorialSteps.next(it)) }
+            PlayerAction.TutorialSkip -> _state.value.tutorial?.let { updateTutorial(TutorialSteps.skipAll(it)) }
             is PlayerAction.OpenSheet -> {
                 _state.update { it.copy(sheet = action.sheet) }
                 if (action.sheet == null) scheduleHide() else hideJob?.cancel()

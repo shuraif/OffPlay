@@ -38,6 +38,8 @@ sealed interface SettingsAction {
     data class SetUnlockMode(val mode: UnlockMode) : SettingsAction
     data class SetAspectButton(val mode: AspectButton) : SettingsAction
     data class SetTimeDisplay(val mode: TimeDisplay) : SettingsAction
+    /** Clears the "seen" flag so the gesture tutorial shows on the next video. */
+    data object ShowTutorialAgain : SettingsAction
     data class SetNewBadgeDays(val days: Int) : SettingsAction
 }
 

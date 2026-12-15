@@ -49,6 +49,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetUnlockMode -> settings.setUnlockMode(action.mode)
                 is SettingsAction.SetAspectButton -> settings.setAspectButton(action.mode)
                 is SettingsAction.SetTimeDisplay -> settings.setTimeDisplay(action.mode)
+                SettingsAction.ShowTutorialAgain -> settings.setGestureTutorialSeen(false)
                 is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
             }
         }
