@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -19,8 +20,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
 import dev.blackout.player.data.settings.DecoderMode
-import dev.blackout.player.ui.components.BlackBottomSheet
-import dev.blackout.player.ui.components.SectionHeader
+import dev.blackout.player.ui.components.BlackDivider
+import dev.blackout.player.ui.components.BlackSidePanel
+import dev.blackout.player.ui.components.PanelHeader
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -32,9 +34,10 @@ fun DecoderSheet(
     onSelect: (DecoderMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BlackBottomSheet(onDismiss) {
-        SectionHeader(stringResource(R.string.decoder_title))
-        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+    BlackSidePanel(title = stringResource(R.string.decoder_title), onDismiss = onDismiss) {
+        PanelHeader(stringResource(R.string.decoder_title), onDismiss)
+        BlackDivider()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
             DecoderMode.entries.forEach { mode ->
                 Row(
                     Modifier
@@ -49,8 +52,8 @@ fun DecoderSheet(
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = Divider),
                     )
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyLarge, color = OnBlack)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyMedium, color = OnBlack)
                         Text(stringResource(mode.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
                     }
                 }

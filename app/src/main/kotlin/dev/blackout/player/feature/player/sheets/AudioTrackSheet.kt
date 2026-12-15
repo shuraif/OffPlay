@@ -1,7 +1,6 @@
 package dev.blackout.player.feature.player.sheets
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,8 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
 import dev.blackout.player.domain.model.TrackOption
-import dev.blackout.player.ui.components.BlackBottomSheet
-import dev.blackout.player.ui.components.SectionHeader
+import dev.blackout.player.ui.components.BlackDivider
+import dev.blackout.player.ui.components.BlackSidePanel
+import dev.blackout.player.ui.components.PanelHeader
 import dev.blackout.player.ui.theme.OnBlackMuted
 
 /** `Language · codec · channels · bitrate` for each audio track; unsupported ones greyed with a reason (§5.3.1). */
@@ -24,9 +24,10 @@ fun AudioTrackSheet(
     onSelect: (TrackOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BlackBottomSheet(onDismiss) {
-        SectionHeader(stringResource(R.string.audio_title))
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+    BlackSidePanel(title = stringResource(R.string.audio_title), onDismiss = onDismiss) {
+        PanelHeader(stringResource(R.string.audio_title), onDismiss)
+        BlackDivider()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
             if (tracks.isEmpty()) {
                 Text(
                     stringResource(R.string.audio_none),
@@ -42,6 +43,7 @@ fun AudioTrackSheet(
                     enabled = track.supported,
                     reason = if (track.supported) null else stringResource(R.string.audio_unsupported),
                     onClick = { onSelect(track) },
+                    dense = true,
                 )
             }
         }
