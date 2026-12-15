@@ -13,7 +13,7 @@ import javax.inject.Singleton
 /**
  * Finds same-basename subtitle files next to a video through MediaStore (CLAUDE.md §4.4): `Movie.mkv` →
  * `Movie.srt`, `Movie.en.srt`, ... MediaStore only exposes such files to an app that created them or holds broader
- * storage access, which OffPlay never asks for, so on most devices this returns nothing and the manual
+ * storage access, which OwnPlay never asks for, so on most devices this returns nothing and the manual
  * "Add subtitle file…" picker is the path that works. It never throws.
  */
 @Singleton

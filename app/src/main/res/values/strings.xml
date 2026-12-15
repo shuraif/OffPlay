@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OffPlay</string>
+    <string name="app_name">OwnPlay</string>
 
     <!-- Permission gate -->
-    <string name="permission_rationale">OffPlay needs access to your videos to show them. Nothing ever leaves your device.</string>
+    <string name="permission_rationale">OwnPlay needs access to your videos to show them. Nothing ever leaves your device.</string>
     <string name="permission_grant">Allow access</string>
     <string name="permission_open_settings">Open app settings</string>
     <string name="permission_denied_settings">Video access was denied. Enable it in app settings to continue.</string>
@@ -90,7 +90,7 @@
     <string name="error_hw_decoder_generic">The hardware decoder can\'t play this video.</string>
     <string name="error_sw_decoder_generic">The software decoder can\'t play this video.</string>
     <string name="error_unsupported">Format not supported</string>
-    <string name="error_unreadable">This file can\'t be opened. OffPlay may not have access to it.</string>
+    <string name="error_unreadable">This file can\'t be opened. OwnPlay may not have access to it.</string>
     <string name="error_generic">Playback failed.</string>
     <string name="error_play_audio_only">Play audio only</string>
     <string name="error_grant_access">Grant access</string>

@@ -1,4 +1,4 @@
-# OffPlay
+# OwnPlay
 
 An offline-first, ad-free, true-black, gesture-driven video player for Android.
 
@@ -22,10 +22,10 @@ Requirements: JDK 17, Android SDK 36.
 
 ## License
 
-OffPlay is free software, released under the **GNU General Public License v3.0** (`GPL-3.0`). See [LICENSE](LICENSE).
+OwnPlay is free software, released under the **GNU General Public License v3.0** (`GPL-3.0`). See [LICENSE](LICENSE).
 
-Why GPL: the FFmpeg decoders come from [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`), which is GPL-3.0. Distributing OffPlay
-therefore requires distributing its complete source under the same license. Anyone who receives a build of OffPlay is
+Why GPL: the FFmpeg decoders come from [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`), which is GPL-3.0. Distributing OwnPlay
+therefore requires distributing its complete source under the same license. Anyone who receives a build of OwnPlay is
 entitled to this source.
 
 ### Third-party software

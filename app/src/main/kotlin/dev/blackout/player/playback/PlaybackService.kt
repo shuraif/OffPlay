@@ -93,7 +93,7 @@ class PlaybackService : MediaSessionService() {
     )
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping OffPlay away from Recents ends playback, background audio included: persist, then stop.
+        // Swiping OwnPlay away from Recents ends playback, background audio included: persist, then stop.
         ticker?.flush()
         pauseAllPlayersAndStopSelf()
     }
