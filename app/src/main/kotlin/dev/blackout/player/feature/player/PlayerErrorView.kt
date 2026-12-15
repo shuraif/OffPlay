@@ -17,14 +17,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
+import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.OnBlack
 
 @Composable
 fun errorMessage(error: PlayerError): String = when (error) {
-    is PlayerError.DecoderFailed ->
-        error.codec?.let { stringResource(R.string.error_decoder_codec, it) } ?: stringResource(R.string.error_decoder_generic)
+    is PlayerError.DecoderFailed -> {
+        val hardware = error.used == DecoderMode.HARDWARE_FIRST
+        when {
+            error.codec != null -> stringResource(if (hardware) R.string.error_hw_decoder_codec else R.string.error_sw_decoder_codec, error.codec)
+            else -> stringResource(if (hardware) R.string.error_hw_decoder_generic else R.string.error_sw_decoder_generic)
+        }
+    }
     PlayerError.UnsupportedFormat -> stringResource(R.string.error_unsupported)
     PlayerError.FileUnreadable -> stringResource(R.string.error_unreadable)
     PlayerError.Generic -> stringResource(R.string.error_generic)
@@ -51,11 +57,11 @@ fun PlayerErrorView(
             textAlign = TextAlign.Center,
         )
         if (error is PlayerError.DecoderFailed) {
-            if (error.canTrySoftware) {
-                Button(
-                    onClick = { onAction(PlayerAction.TrySoftwareDecoder) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black),
-                ) { Text(stringResource(R.string.decoder_try_software)) }
+            Button(
+                onClick = { onAction(PlayerAction.TryDecoder(error.other)) },
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black),
+            ) {
+                Text(stringResource(if (error.other == DecoderMode.SOFTWARE_PREFERRED) R.string.decoder_try_software else R.string.decoder_try_hardware))
             }
             if (audioOnlyAvailable) {
                 OutlinedButton(onClick = { onAction(PlayerAction.PlayAudioOnly) }) {

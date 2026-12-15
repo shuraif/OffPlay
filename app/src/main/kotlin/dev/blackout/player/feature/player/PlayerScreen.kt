@@ -241,14 +241,18 @@ fun PlayerScreen(
             .focusable(),
     ) {
         player?.let { p ->
-            VideoSurface(
-                player = p,
-                aspectMode = state.aspectMode,
-                zoom = { currentState.zoom },
-                videoWidthPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).first,
-                videoHeightPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).second,
-                unappliedRotation = state.unappliedRotation,
-            )
+            // Detached while the service swaps its player for a decoder change (see PlayerViewModel.setDecoder), so the new
+            // player gets a fresh view and surface instead of a black picture with working audio.
+            if (!state.decoderSwitching) {
+                VideoSurface(
+                    player = p,
+                    aspectMode = state.aspectMode,
+                    zoom = { currentState.zoom },
+                    videoWidthPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).first,
+                    videoHeightPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).second,
+                    unappliedRotation = state.unappliedRotation,
+                )
+            }
             // Outside the zoom transform: subtitles never scale with pinch-zoom (§5.3.2).
             SubtitleLayer(
                 player = p,
