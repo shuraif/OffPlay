@@ -8,12 +8,20 @@ import javax.inject.Inject
 class SearchVideosUseCase @Inject constructor() {
 
     operator fun invoke(videos: List<VideoItem>, query: String): List<VideoItem> {
-        val needle = query.trim()
-        if (needle.isEmpty()) return emptyList()
+        if (query.isBlank()) return emptyList()
         val collator = nameCollator()
-        return videos
-            .filter { containsIgnoringCase(it.name, needle, collator) }
-            .sortedWith { a, b -> collator.compare(a.name, b.name) }
+        return filter(videos, query).sortedWith { a, b -> collator.compare(a.name, b.name) }
+    }
+
+    /**
+     * For a list that is already sorted, such as the videos of one folder: keeps the incoming order, and a blank query
+     * keeps everything (the opposite of [invoke], which has nothing to show until something is typed).
+     */
+    fun filter(videos: List<VideoItem>, query: String): List<VideoItem> {
+        val needle = query.trim()
+        if (needle.isEmpty()) return videos
+        val collator = nameCollator()
+        return videos.filter { containsIgnoringCase(it.name, needle, collator) }
     }
 
     /**

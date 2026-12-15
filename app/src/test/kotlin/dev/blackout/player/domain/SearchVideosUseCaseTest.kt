@@ -34,6 +34,31 @@ class SearchVideosUseCaseTest {
         assertEquals(1, useCase(videos, "  lecture ").size)
     }
 
+    @Test fun `filter keeps the incoming order instead of sorting by name`() {
+        val inOrder = listOf(
+            video(1, name = "Zebra holiday.mp4"),
+            video(2, name = "Alpha holiday.mp4"),
+            video(3, name = "Middle holiday.mp4"),
+        )
+        assertEquals(listOf(1L, 2L, 3L), useCase.filter(inOrder, "holiday").map { it.id })
+        // the all-folders search, by contrast, sorts by name
+        assertEquals(listOf(2L, 3L, 1L), useCase(inOrder, "holiday").map { it.id })
+    }
+
+    @Test fun `filter with a blank query keeps every video`() {
+        assertEquals(videos, useCase.filter(videos, ""))
+        assertEquals(videos, useCase.filter(videos, "   "))
+    }
+
+    @Test fun `filter hides what does not match and ignores case and padding`() {
+        assertEquals(listOf(3L), useCase.filter(videos, "  LECTURE ").map { it.id })
+        assertTrue(useCase.filter(videos, "zzz").isEmpty())
+    }
+
+    @Test fun `filter with a needle longer than the name does not crash`() {
+        assertTrue(useCase.filter(videos, "x".repeat(200)).isEmpty())
+    }
+
     @Test fun `needle longer than name does not crash`() {
         assertTrue(useCase(videos, "x".repeat(200)).isEmpty())
     }

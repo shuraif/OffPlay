@@ -35,6 +35,8 @@
 
     <!-- Search -->
     <string name="search_hint">Search videos</string>
+    <string name="search_folder_hint">Search this folder</string>
+    <string name="action_close_search">Close search</string>
 
     <!-- Sorting -->
     <string name="sort_title">Sort by</string>

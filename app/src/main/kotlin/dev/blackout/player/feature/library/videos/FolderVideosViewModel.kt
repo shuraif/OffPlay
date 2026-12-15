@@ -15,6 +15,7 @@ import dev.blackout.player.domain.repository.ProgressRepository
 import dev.blackout.player.domain.usecase.GetVideosInFolderUseCase
 import dev.blackout.player.domain.usecase.ObserveLibraryUseCase
 import dev.blackout.player.domain.usecase.RefreshLibraryUseCase
+import dev.blackout.player.domain.usecase.SearchVideosUseCase
 import dev.blackout.player.navigation.FolderVideosRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,9 +28,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class FolderVideosViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     observeLibrary: ObserveLibraryUseCase,
     private val getVideos: GetVideosInFolderUseCase,
+    private val searchVideos: SearchVideosUseCase,
     private val refreshLibrary: RefreshLibraryUseCase,
     private val settings: SettingsRepository,
     private val clock: Clock,
@@ -42,13 +44,18 @@ class FolderVideosViewModel @Inject constructor(
 
     private val refreshing = MutableStateFlow(false)
 
+    /** Kept in the saved state so a typed filter survives rotation and process death. */
+    private val query = savedStateHandle.getStateFlow(KEY_QUERY, "")
+
     val state: StateFlow<FolderVideosUiState> =
-        combine(observeLibrary(), settings.settings, refreshing) { all, prefs, isRefreshing ->
-            val videos = getVideos(all, route.folderId, prefs.videoSort)
+        combine(observeLibrary(), settings.settings, refreshing, query) { all, prefs, isRefreshing, q ->
+            // The folder's own sort order stays; the filter only hides what does not match.
+            val videos = searchVideos.filter(getVideos(all, route.folderId, prefs.videoSort), q)
             val now = clock.nowSec()
             FolderVideosUiState(
                 isLoading = false,
                 isRefreshing = isRefreshing,
+                query = q,
                 videos = videos,
                 newIds = videos.filter { NewVideoPolicy.isNew(it, now, prefs.newBadgeDays) }.map { it.id }.toSet(),
                 sort = prefs.videoSort,
@@ -71,10 +78,15 @@ class FolderVideosViewModel @Inject constructor(
                     refreshing.update { false }
                 }
             }
+            is FolderVideosAction.QueryChanged -> savedStateHandle[KEY_QUERY] = action.query
             FolderVideosAction.ToggleViewMode -> viewModelScope.launch {
                 val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
                 settings.setLibraryViewMode(next)
             }
         }
+    }
+
+    private companion object {
+        const val KEY_QUERY = "query"
     }
 }

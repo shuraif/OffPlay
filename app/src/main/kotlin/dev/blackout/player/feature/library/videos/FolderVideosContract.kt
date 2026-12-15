@@ -9,6 +9,8 @@ import dev.blackout.player.domain.model.VideoSort
 data class FolderVideosUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+    /** What is typed in the folder's search field; blank means no filter. */
+    val query: String = "",
     val videos: List<VideoItem> = emptyList(),
     /** IDs of videos that currently carry the NEW badge. */
     val newIds: Set<Long> = emptySet(),
@@ -20,4 +22,5 @@ sealed interface FolderVideosAction {
     data class SortChanged(val sort: VideoSort) : FolderVideosAction
     data object ToggleViewMode : FolderVideosAction
     data object Refresh : FolderVideosAction
+    data class QueryChanged(val query: String) : FolderVideosAction
 }
