@@ -49,4 +49,6 @@ data class Settings(
     val aspectButton: AspectButton = AspectButton.MODES,
     /** Not in the §5.5 key list; added with the seek-bar time option. */
     val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
+    /** Not in the §5.5 key list: true once the first-video gesture tutorial has been shown and dismissed. */
+    val gestureTutorialSeen: Boolean = false,
 )

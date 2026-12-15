@@ -12,6 +12,7 @@ import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.domain.model.TrackOption
 import dev.blackout.player.feature.player.gesture.LevelKind
 import dev.blackout.player.feature.player.gesture.TapZone
+import dev.blackout.player.feature.player.gesture.TutorialProgress
 import dev.blackout.player.feature.player.gesture.ZoomValues
 import dev.blackout.player.feature.player.surface.AspectMode
 import dev.blackout.player.playback.PlayerError
@@ -63,6 +64,8 @@ data class PlayerUiState(
     /** Non-null for 1 s after the aspect changes; the string resource of the label to flash. */
     @StringRes val aspectLabel: Int? = null,
     val locked: Boolean = false,
+    /** Non-null while the step-by-step gesture tutorial runs; gestures stay on so each step can be practised. */
+    val tutorial: TutorialProgress? = null,
     /** True while the floating Unlock button is showing (after any touch while locked; hides after 3 s). */
     val unlockVisible: Boolean = false,
     val unlockOnLongPress: Boolean = false,
@@ -145,6 +148,10 @@ sealed interface PlayerAction {
     data object LockedTouch : PlayerAction
     data object ToggleRotation : PlayerAction
     data class OpenSheet(val sheet: PlayerSheet?) : PlayerAction
+    /** Next: pass the current tutorial step without doing it. */
+    data object TutorialNext : PlayerAction
+    /** Skip tutorial: end it now; it is not shown again (Settings can bring it back). */
+    data object TutorialSkip : PlayerAction
     data class SetSpeed(val speed: Float) : PlayerAction
     data class SelectAudio(val option: TrackOption) : PlayerAction
     /** `null` turns subtitles off. */

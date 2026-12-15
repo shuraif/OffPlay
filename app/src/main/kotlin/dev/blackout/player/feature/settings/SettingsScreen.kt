@@ -19,11 +19,15 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwipeRight
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +51,7 @@ import dev.blackout.player.ui.components.SettingsChoiceRow
 import dev.blackout.player.ui.components.SettingsGroup
 import dev.blackout.player.ui.components.SettingsRowDivider
 import dev.blackout.player.ui.components.SettingsSwitchRow
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -61,8 +66,14 @@ private enum class Picker { DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, ASPE
 @Composable
 fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, onBack: () -> Unit) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val tutorialReset = stringResource(R.string.settings_tutorial_reset)
 
-    BlackScaffold(topBar = { BlackTopBar(stringResource(R.string.settings_title), onBack = onBack) }) { padding ->
+    BlackScaffold(
+        topBar = { BlackTopBar(stringResource(R.string.settings_title), onBack = onBack) },
+        snackbarHostState = snackbar,
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SettingsGroup(stringResource(R.string.settings_group_playback)) {
                 SettingsChoiceRow(Icons.Filled.Memory, stringResource(R.string.settings_decoder), stringResource(state.decoderMode.labelRes())) {
@@ -137,6 +148,15 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                         onAction(SettingsAction.SetTimeDisplay(if (on) TimeDisplay.REMAINING else TimeDisplay.TOTAL))
                     },
                 )
+                SettingsRowDivider()
+                SettingsChoiceRow(
+                    Icons.Filled.School,
+                    stringResource(R.string.settings_show_tutorial),
+                    stringResource(R.string.settings_show_tutorial_desc),
+                ) {
+                    onAction(SettingsAction.ShowTutorialAgain)
+                    scope.launch { snackbar.showSnackbar(tutorialReset) }
+                }
             }
 
             SettingsGroup(stringResource(R.string.settings_group_library)) {

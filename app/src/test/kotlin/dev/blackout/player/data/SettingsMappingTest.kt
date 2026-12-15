@@ -1,5 +1,6 @@
 package dev.blackout.player.data
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.blackout.player.data.settings.AspectButton
@@ -50,6 +51,12 @@ class SettingsMappingTest {
         assertEquals(TimeDisplay.REMAINING, saved.toSettings().timeDisplay)
         val junk = mutablePreferencesOf(stringPreferencesKey("timeDisplay") to "BACKWARDS")
         assertEquals(TimeDisplay.TOTAL, junk.toSettings().timeDisplay)
+    }
+
+    @Test fun `gesture tutorial starts unseen and remembers being seen`() {
+        assertEquals(false, mutablePreferencesOf().toSettings().gestureTutorialSeen)
+        val seen = mutablePreferencesOf(booleanPreferencesKey("gestureTutorialSeen") to true)
+        assertEquals(true, seen.toSettings().gestureTutorialSeen)
     }
 
     @Test fun `sort encode decode round trips`() {
