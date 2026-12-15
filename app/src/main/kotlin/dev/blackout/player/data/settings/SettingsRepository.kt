@@ -47,6 +47,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setSeekWhileDragging(value: Boolean) = edit { it[SettingsKeys.seekWhileDragging] = value }
     suspend fun setLongPressSpeed(value: Boolean) = edit { it[SettingsKeys.longPressSpeed] = value }
     suspend fun setAspectButton(value: AspectButton) = edit { it[SettingsKeys.aspectButton] = value.name }
+    suspend fun setTimeDisplay(value: TimeDisplay) = edit { it[SettingsKeys.timeDisplay] = value.name }
 
     suspend fun setPreferredAudioLang(value: String?) = edit {
         if (value == null) it.remove(SettingsKeys.preferredAudioLang) else it[SettingsKeys.preferredAudioLang] = value
@@ -95,5 +96,6 @@ internal fun Preferences.toSettings(): Settings {
         seekWhileDragging = this[SettingsKeys.seekWhileDragging] ?: d.seekWhileDragging,
         longPressSpeed = this[SettingsKeys.longPressSpeed] ?: d.longPressSpeed,
         aspectButton = enum(SettingsKeys.aspectButton, d.aspectButton),
+        timeDisplay = enum(SettingsKeys.timeDisplay, d.timeDisplay),
     )
 }

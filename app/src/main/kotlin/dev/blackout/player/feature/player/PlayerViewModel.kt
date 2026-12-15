@@ -193,6 +193,7 @@ class PlayerViewModel @Inject constructor(
             it.copy(
                 seekStepSec = prefs.seekStepSec,
                 aspectButton = prefs.aspectButton,
+                timeDisplay = prefs.timeDisplay,
                 aspectMode = aspectMode,
                 zoom = if (aspectMode == it.aspectMode) it.zoom else ZoomValues(),
                 unlockOnLongPress = prefs.unlockMode == UnlockMode.LONG_PRESS,

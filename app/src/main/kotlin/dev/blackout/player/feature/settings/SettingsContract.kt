@@ -5,6 +5,7 @@ import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
+import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.data.settings.UnlockMode
 import dev.blackout.player.domain.model.NewVideoPolicy
 
@@ -21,6 +22,7 @@ data class SettingsUiState(
     val rememberBrightness: Boolean = true,
     val unlockMode: UnlockMode = UnlockMode.TAP,
     val aspectButton: AspectButton = AspectButton.MODES,
+    val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,
 )
 
@@ -35,6 +37,7 @@ sealed interface SettingsAction {
     data class SetRememberBrightness(val enabled: Boolean) : SettingsAction
     data class SetUnlockMode(val mode: UnlockMode) : SettingsAction
     data class SetAspectButton(val mode: AspectButton) : SettingsAction
+    data class SetTimeDisplay(val mode: TimeDisplay) : SettingsAction
     data class SetNewBadgeDays(val days: Int) : SettingsAction
 }
 

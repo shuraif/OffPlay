@@ -12,6 +12,9 @@ enum class UnlockMode { TAP, LONG_PRESS }
 
 /** What the player's aspect button cycles through: Fit/Crop/Stretch/100%, or fixed ratios (4:3, 16:9, ...). */
 enum class AspectButton { MODES, RATIOS }
+
+/** What the right-hand time on the player's seek bar shows: how long the video is, or how much is left. */
+enum class TimeDisplay { TOTAL, REMAINING }
 enum class SubtitleColor { WHITE, YELLOW }
 enum class SubtitleEdge { OUTLINE, DROP_SHADOW, NONE }
 
@@ -44,4 +47,6 @@ data class Settings(
     val longPressSpeed: Boolean = false,
     /** Not in the §5.5 key list; added with the aspect-ratio button. */
     val aspectButton: AspectButton = AspectButton.MODES,
+    /** Not in the §5.5 key list; added with the seek-bar time option. */
+    val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
 )

@@ -7,6 +7,7 @@ import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.SubtitleColor
 import dev.blackout.player.data.settings.SubtitleEdge
+import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.domain.model.PartialFile
 import dev.blackout.player.domain.model.TrackOption
 import dev.blackout.player.feature.player.gesture.LevelKind
@@ -57,6 +58,8 @@ data class PlayerUiState(
     val aspectMode: AspectMode = AspectMode.FIT,
     /** Which set the aspect button cycles (saved setting): modes or fixed ratios. */
     val aspectButton: AspectButton = AspectButton.MODES,
+    /** What the right-hand time on the seek bar shows (saved setting). */
+    val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     /** Non-null for 1 s after the aspect changes; the string resource of the label to flash. */
     @StringRes val aspectLabel: Int? = null,
     val locked: Boolean = false,
