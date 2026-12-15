@@ -32,6 +32,8 @@ data class PlayerUiState(
     /** Rotation (90 or 270) the decoder left unapplied; the picture is turned by the UI. 0 when none. */
     val unappliedRotation: Int = 0,
     val decoderMode: DecoderMode = DecoderMode.HARDWARE_FIRST,
+    /** True while the service swaps its player for a decoder change; the video view is detached for that moment. */
+    val decoderSwitching: Boolean = false,
     val error: PlayerError? = null,
     val audioOnlyAvailable: Boolean = false,
     /** Non-null while the "Ask" resume prompt is showing; the position to offer. */
@@ -111,7 +113,7 @@ sealed interface PlayerAction {
     data class SeekTo(val positionMs: Long) : PlayerAction
     data class Dragging(val active: Boolean) : PlayerAction
     data class SetDecoder(val mode: DecoderMode) : PlayerAction
-    data object TrySoftwareDecoder : PlayerAction
+    data class TryDecoder(val mode: DecoderMode) : PlayerAction
     data object PlayAudioOnly : PlayerAction
     data object StartOver : PlayerAction
     data object ResumeFromPrompt : PlayerAction

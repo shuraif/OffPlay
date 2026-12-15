@@ -156,11 +156,10 @@ class PlayerViewModel @Inject constructor(
             val videoMime = p.currentTracks.groups
                 .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
                 ?.getTrackFormat(0)?.sampleMimeType
-            val hardware = _state.value.decoderMode == DecoderMode.HARDWARE_FIRST
             val hasAudio = p.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             _state.update {
                 it.copy(
-                    error = PlayerErrors.fromErrorCode(error.errorCode, hardware, videoMime),
+                    error = PlayerErrors.fromErrorCode(error.errorCode, it.decoderMode, videoMime),
                     audioOnlyAvailable = hasAudio,
                     controlsVisible = true,
                 )
@@ -379,6 +378,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun onTracks(tracks: Tracks) {
+        flagUnplayableVideo(tracks)
         val audio = TrackMapper.audio(tracks)
         val subs = TrackMapper.subtitles(tracks)
         val selectedSub = subs.firstOrNull { it.selected }
@@ -394,6 +394,29 @@ class PlayerViewModel @Inject constructor(
         if (choicesAppliedFor != key && tracks.groups.isNotEmpty()) {
             choicesAppliedFor = key
             viewModelScope.launch { restoreChoices(key, tracks) }
+        }
+    }
+
+    /**
+     * With a mandatory decoder the chosen one may be unable to take a video track. Media3 then skips the track without an
+     * error, which would leave sound and a black picture. That is reported like any decoder failure, so the user can try
+     * the other decoder (or play the audio only).
+     */
+    private fun flagUnplayableVideo(tracks: Tracks) {
+        val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+        if (video.isEmpty() || video.any { it.isSupported }) return
+        val mime = video.first().getTrackFormat(0).sampleMimeType
+        val hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+        _state.update {
+            if (it.error != null) {
+                it
+            } else {
+                it.copy(
+                    error = PlayerError.DecoderFailed(PlayerErrors.codecLabel(mime), it.decoderMode),
+                    audioOnlyAvailable = hasAudio,
+                    controlsVisible = true,
+                )
+            }
         }
     }
 
@@ -461,7 +484,8 @@ class PlayerViewModel @Inject constructor(
                 if (action.active) hideJob?.cancel() else scheduleHide()
             }
             is PlayerAction.SetDecoder -> setDecoder(action.mode, persist = true)
-            PlayerAction.TrySoftwareDecoder -> setDecoder(DecoderMode.SOFTWARE_PREFERRED, persist = false)
+            // From the error screen: try the other decoder for this video only; the saved choice is not changed.
+            is PlayerAction.TryDecoder -> setDecoder(action.mode, persist = false)
             PlayerAction.PlayAudioOnly -> p?.let {
                 it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
@@ -888,12 +912,25 @@ class PlayerViewModel @Inject constructor(
     }
 
     /** Rebuilds the service player in [mode], keeping position/tracks/speed/play state (§5.4). */
+    /**
+     * The service replaces its player to change decoder, but the session does not hand the video surface to the new
+     * player, so a view left attached stays black (audio plays). The steps are therefore ordered: detach the view (the old
+     * player releases its surface), rebuild the player with no surface, then attach a fresh view to the new player.
+     */
     private fun setDecoder(mode: DecoderMode, persist: Boolean) {
+        if (_state.value.decoderSwitching) return
         viewModelScope.launch {
             if (persist) settings.setDecoderMode(mode)
-            if (connection.setDecoderMode(mode)) {
-                _state.update { it.copy(decoderMode = mode, error = null) }
-                _effects.send(PlayerEffect.DecoderChanged(mode))
+            _state.update { it.copy(decoderSwitching = true) }
+            try {
+                delay(SURFACE_DETACH_MS) // lets the screen drop the old video view before the swap
+                if (connection.setDecoderMode(mode)) {
+                    _state.update { it.copy(decoderMode = mode, error = null) }
+                    _effects.send(PlayerEffect.DecoderChanged(mode))
+                }
+            } finally {
+                delay(SURFACE_ATTACH_MS) // the new player has taken its position before a surface is offered
+                _state.update { it.copy(decoderSwitching = false) }
             }
         }
     }
@@ -941,6 +978,8 @@ class PlayerViewModel @Inject constructor(
         const val RESTART_THRESHOLD_MS = 3_000L
         const val INDICATOR_HIDE_MS = 800L
         const val SCRUB_HIDE_MS = 600L
+        const val SURFACE_DETACH_MS = 150L
+        const val SURFACE_ATTACH_MS = 250L
         const val LIVE_SEEK_INTERVAL_MS = 100L
         const val NANOS_PER_MS = 1_000_000L
         const val SEEK_MODE_RESET_MS = 1_000L

@@ -2,22 +2,28 @@ package dev.blackout.player.playback
 
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import dev.blackout.player.data.settings.DecoderMode
 
 /** User-facing playback failures. Raw exception text is never shown (CLAUDE.md §8). */
 sealed interface PlayerError {
-    /** Video could not be decoded. [codec] is a friendly name such as `AV1`, when known. */
-    data class DecoderFailed(val codec: String?, val canTrySoftware: Boolean) : PlayerError
+    /**
+     * The chosen video decoder ([used]) could not play the file; [codec] is a friendly name such as `AV1`, when known.
+     * The other decoder can be offered with [other]. The choice is mandatory, so this never changes by itself.
+     */
+    data class DecoderFailed(val codec: String?, val used: DecoderMode) : PlayerError {
+        val other: DecoderMode get() = if (used == DecoderMode.HARDWARE_FIRST) DecoderMode.SOFTWARE_PREFERRED else DecoderMode.HARDWARE_FIRST
+    }
     data object UnsupportedFormat : PlayerError
     data object FileUnreadable : PlayerError
     data object Generic : PlayerError
 }
 
 object PlayerErrors {
-    fun fromErrorCode(code: Int, hardwareMode: Boolean, videoMime: String?): PlayerError = when (code) {
+    fun fromErrorCode(code: Int, mode: DecoderMode, videoMime: String?): PlayerError = when (code) {
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-        -> PlayerError.DecoderFailed(codecLabel(videoMime), canTrySoftware = hardwareMode)
+        -> PlayerError.DecoderFailed(codecLabel(videoMime), mode)
 
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
