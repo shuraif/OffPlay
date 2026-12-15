@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +79,7 @@ fun FolderVideosScreen(
     onSelection: (VideoActionsAction) -> Unit = {},
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(state.query.isNotEmpty()) }
     val isGrid = state.viewMode == LibraryViewMode.GRID
 
     BlackScaffold(
@@ -87,7 +89,22 @@ fun FolderVideosScreen(
                 SelectionTopBar(selection.count, selection.allSelected(state.videos.map { it.id }), onSelection)
                 return@BlackScaffold
             }
+            if (searching) {
+                FolderSearchBar(
+                    query = state.query,
+                    onQueryChange = { onAction(FolderVideosAction.QueryChanged(it)) },
+                    onClose = {
+                        // Closing the field also drops the filter, so the folder is never left silently filtered.
+                        onAction(FolderVideosAction.QueryChanged(""))
+                        searching = false
+                    },
+                )
+                return@BlackScaffold
+            }
             BlackTopBar(title = title, onBack = onBack, actions = {
+                IconButton(onClick = { searching = true }) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                }
                 IconButton(onClick = { onAction(FolderVideosAction.ToggleViewMode) }) {
                     Icon(
                         imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
@@ -107,7 +124,11 @@ fun FolderVideosScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             if (!state.isLoading && state.videos.isEmpty()) {
-                EmptyState(stringResource(R.string.empty_folder_videos), Modifier.fillMaxSize())
+                val filtered = state.query.isNotBlank()
+                EmptyState(
+                    stringResource(if (filtered) R.string.empty_search_no_results else R.string.empty_folder_videos),
+                    Modifier.fillMaxSize(),
+                )
             } else {
                 VideoCollection(
                     videos = state.videos,
