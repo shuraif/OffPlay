@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,8 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
-import dev.blackout.player.ui.components.BlackBottomSheet
-import dev.blackout.player.ui.components.SectionHeader
+import dev.blackout.player.ui.components.BlackDivider
+import dev.blackout.player.ui.components.BlackSidePanel
+import dev.blackout.player.ui.components.PanelHeader
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -41,12 +42,13 @@ fun SpeedSheet(
     onSpeed: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BlackBottomSheet(onDismiss) {
-        SectionHeader(stringResource(R.string.speed_title))
-        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    BlackSidePanel(title = stringResource(R.string.speed_title), onDismiss = onDismiss) {
+        PanelHeader(stringResource(R.string.speed_title), onDismiss)
+        BlackDivider()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             Text(
                 text = stringResource(R.string.speed_value, formatSpeed(speed)),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 color = OnBlack,
             )
             Slider(
@@ -62,13 +64,12 @@ fun SpeedSheet(
                     inactiveTickColor = Color.Transparent,
                 ),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PRESETS.forEach { preset ->
                     FilterChip(
                         selected = kotlin.math.abs(preset - speed) < 0.001f,
                         onClick = { onSpeed(preset) },
                         label = { Text(stringResource(R.string.speed_value, formatSpeed(preset))) },
-                        modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Surface1,
                             labelColor = OnBlack,

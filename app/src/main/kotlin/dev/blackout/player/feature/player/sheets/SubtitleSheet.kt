@@ -39,6 +39,8 @@ import dev.blackout.player.domain.model.TrackOption
 import dev.blackout.player.feature.player.SubtitleStyle
 import dev.blackout.player.ui.components.BlackDivider
 import dev.blackout.player.ui.components.BlackSidePanel
+import dev.blackout.player.ui.components.PanelHeader
+import dev.blackout.player.ui.components.PanelSectionHeader
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -75,7 +77,7 @@ fun SubtitleSheet(
             val embedded = tracks.filterNot { it.external }
             val external = tracks.filter { it.external }
             if (embedded.isNotEmpty()) {
-                CompactHeader(stringResource(R.string.subtitles_embedded))
+                PanelSectionHeader(stringResource(R.string.subtitles_embedded))
                 embedded.forEach { track ->
                     RadioRow(
                         label = track.label,
@@ -91,7 +93,7 @@ fun SubtitleSheet(
                     )
                 }
             }
-            CompactHeader(stringResource(R.string.subtitles_external))
+            PanelSectionHeader(stringResource(R.string.subtitles_external))
             external.forEach { track -> RadioRow(track.label, track.selected, onClick = { onSelect(track) }, dense = true) }
             TextButton(
                 onClick = onAddFile,
@@ -125,33 +127,8 @@ fun SubtitleSheet(
 }
 
 @Composable
-private fun PanelHeader(title: String, onClose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = OnBlack,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.panel_close), tint = OnBlack)
-        }
-    }
-}
-
-@Composable
-private fun CompactHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = Accent,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
-    )
-}
-
-@Composable
 private fun DelayRow(delayMs: Long, supported: Boolean, onDelay: (Long) -> Unit, onReset: () -> Unit) {
-    CompactHeader(stringResource(R.string.subtitles_delay))
+    PanelSectionHeader(stringResource(R.string.subtitles_delay))
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onDelay(-100) }, enabled = supported, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Remove, stringResource(R.string.subtitles_delay_earlier), tint = if (supported) OnBlack else Divider)
@@ -196,7 +173,7 @@ fun formatDelay(ms: Long): String {
 
 @Composable
 private fun StyleSection(style: SubtitleStyle, onStyle: (SubtitleStyle) -> Unit) {
-    CompactHeader(stringResource(R.string.subtitles_style))
+    PanelSectionHeader(stringResource(R.string.subtitles_style))
     Column(Modifier.padding(horizontal = 16.dp)) {
         SliderLabel(R.string.subtitles_size, (style.scale * 100).roundToInt())
         Slider(
