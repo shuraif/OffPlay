@@ -24,8 +24,9 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -67,8 +68,6 @@ import dev.blackout.player.feature.player.PlayerAction
 import dev.blackout.player.feature.player.PlayerSheet
 import dev.blackout.player.feature.player.PlayerUiState
 import dev.blackout.player.feature.player.sheets.formatSpeed
-import dev.blackout.player.ui.components.BlackDropdownMenu
-import dev.blackout.player.ui.components.BlackMenuItem
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
 import dev.blackout.player.ui.theme.OnBlack
@@ -82,10 +81,10 @@ private val ROOMY_WIDTH = 600.dp
  * MX-style overlay (§5.2.8). The same buttons sit in the same places in both orientations: lock with audio / subtitles /
  * overflow at the top right, aspect at the bottom left, rotate at the bottom right, and the transport centred between.
  *
- * Wide (landscape): one title row (back, title, lock, audio, subtitles, overflow) and one row under the seek bar: aspect,
+ * Wide (landscape): one title row (back, title, lock, audio, subtitles, play as audio, decoder) and one row under the seek bar: aspect,
  * the full transport with ±N-second buttons, then speed and rotate. Narrow (a phone held upright): the title row is only
  * back and the title, so a long name has the whole width; a second row holds speed on the left and lock / audio /
- * subtitles / overflow on the right. The portrait transport drops the ±N-second buttons (the seek bar and double-tap
+ * subtitles / play as audio / decoder on the right. There is no overflow menu: every action is a button. The portrait transport drops the ±N-second buttons (the seek bar and double-tap
  * still seek; TalkBack gets both as actions on the play button).
  */
 @Composable
@@ -93,7 +92,6 @@ fun PlayerControls(
     state: PlayerUiState,
     onAction: (PlayerAction) -> Unit,
     onBack: () -> Unit,
-    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -106,7 +104,7 @@ fun PlayerControls(
             TopBar(state.title, onBack) {
                 if (wide) {
                     LockButton(onAction)
-                    TrackButtons(onAction, onOpenMenu)
+                    TrackButtons(onAction)
                 }
             }
             if (!wide) {
@@ -114,7 +112,7 @@ fun PlayerControls(
                     SpeedChip(state, onAction)
                     Spacer(Modifier.weight(1f))
                     LockButton(onAction)
-                    TrackButtons(onAction, onOpenMenu)
+                    TrackButtons(onAction)
                 }
             }
         }
@@ -239,34 +237,20 @@ private fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable RowS
     }
 }
 
-/** Audio tracks, subtitles and the overflow menu (play as audio, decoder). */
+/** Audio tracks, subtitles, play as audio and the decoder choice: all plain buttons, there is no overflow menu. */
 @Composable
-private fun TrackButtons(onAction: (PlayerAction) -> Unit, onOpenMenu: () -> Unit) {
+private fun TrackButtons(onAction: (PlayerAction) -> Unit) {
     IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Audiotrack, stringResource(R.string.audio_title), tint = OnBlack)
     }
     IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.SUBTITLES)) }, Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Subtitles, stringResource(R.string.subtitles_title), tint = OnBlack)
     }
-    Box {
-        var menu by remember { mutableStateOf(false) }
-        fun setMenu(open: Boolean) {
-            menu = open
-            onAction(PlayerAction.MenuOpen(open))
-        }
-        IconButton(onClick = { setMenu(true) }, Modifier.size(ControlSize)) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.player_more), tint = OnBlack)
-        }
-        BlackDropdownMenu(expanded = menu, onDismiss = { setMenu(false) }) {
-            BlackMenuItem(stringResource(R.string.player_play_as_audio), onClick = {
-                setMenu(false)
-                onAction(PlayerAction.PlayAsAudio)
-            })
-            BlackMenuItem(stringResource(R.string.decoder_title), onClick = {
-                setMenu(false)
-                onOpenMenu()
-            })
-        }
+    IconButton(onClick = { onAction(PlayerAction.PlayAsAudio) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Headphones, stringResource(R.string.player_play_as_audio), tint = OnBlack)
+    }
+    IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.DECODER)) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Memory, stringResource(R.string.decoder_title), tint = OnBlack)
     }
 }
 
