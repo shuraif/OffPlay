@@ -47,7 +47,7 @@ class GestureInputs(
 data class PinchDelta(val zoom: Float, val centroid: Offset, val pan: Offset)
 
 /**
- * MX-style gesture layer over the video. A single `pointerInput` runs the axis-locked state machine in
+ * Gesture layer over the video. A single `pointerInput` runs the axis-locked state machine in
  * [GestureReducer] (CLAUDE.md §5.2.1): single and double taps (§5.2.5), brightness/volume swipes (§5.2.2–3),
  * horizontal scrub (§5.2.4), and pinch-zoom / pan (§5.2.6).
  */

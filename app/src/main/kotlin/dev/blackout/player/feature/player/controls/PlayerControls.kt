@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
 import dev.blackout.player.core.common.TimeFormat
 import dev.blackout.player.data.settings.AspectButton as AspectButtonSetting
+import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.feature.player.PlayerAction
 import dev.blackout.player.feature.player.PlayerSheet
 import dev.blackout.player.feature.player.PlayerUiState
@@ -78,7 +78,7 @@ private val ControlSize = 48.dp
 private val ROOMY_WIDTH = 600.dp
 
 /**
- * MX-style overlay (§5.2.8). The same buttons sit in the same places in both orientations: lock with audio / subtitles /
+ * Gesture-driven overlay (§5.2.8). The same buttons sit in the same places in both orientations: lock with audio / subtitles /
  * overflow at the top right, aspect at the bottom left, rotate at the bottom right, and the transport centred between.
  *
  * Wide (landscape): one title row (back, title, lock, audio, subtitles, play as audio, decoder) and one row under the seek bar: aspect,
@@ -104,7 +104,7 @@ fun PlayerControls(
             TopBar(state.title, onBack) {
                 if (wide) {
                     LockButton(onAction)
-                    TrackButtons(onAction)
+                    TrackButtons(state, onAction)
                 }
             }
             if (!wide) {
@@ -112,7 +112,7 @@ fun PlayerControls(
                     SpeedChip(state, onAction)
                     Spacer(Modifier.weight(1f))
                     LockButton(onAction)
-                    TrackButtons(onAction)
+                    TrackButtons(state, onAction)
                 }
             }
         }
@@ -186,9 +186,9 @@ private fun AspectButton(state: PlayerUiState, onAction: (PlayerAction) -> Unit)
         stringResource(state.aspectMode.labelRes),
     )
     val switchLabel = stringResource(if (ratios) R.string.aspect_switch_to_modes else R.string.aspect_switch_to_ratios)
-    Box(
+    Row(
         Modifier
-            .size(ControlSize)
+            .defaultMinSize(minWidth = ControlSize, minHeight = ControlSize)
             .clip(CircleShape)
             .combinedClickable(
                 role = Role.Button,
@@ -197,13 +197,24 @@ private fun AspectButton(state: PlayerUiState, onAction: (PlayerAction) -> Unit)
                 onClick = { onAction(PlayerAction.CycleAspect) },
                 onLongClick = { onAction(PlayerAction.SwitchAspectSet) },
             )
+            .padding(horizontal = 8.dp)
             .semantics {
                 contentDescription = description
                 customActions = listOf(CustomAccessibilityAction(switchLabel) { onAction(PlayerAction.SwitchAspectSet); true })
             },
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = OnBlack)
+        // The current value beside the icon, so it can be read without opening anything. One line, so a long value
+        // is cut with an ellipsis instead of pushing the transport off centre.
+        Text(
+            text = stringResource(state.aspectMode.labelRes),
+            color = OnBlack,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
 
@@ -237,9 +248,9 @@ private fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable RowS
     }
 }
 
-/** Audio tracks, subtitles, play as audio and the decoder choice: all plain buttons, there is no overflow menu. */
+/** Audio tracks, subtitles, play as audio and the decoder: all plain buttons, there is no overflow menu. */
 @Composable
-private fun TrackButtons(onAction: (PlayerAction) -> Unit) {
+private fun TrackButtons(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
     IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.AUDIO)) }, Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Audiotrack, stringResource(R.string.audio_title), tint = OnBlack)
     }
@@ -249,8 +260,28 @@ private fun TrackButtons(onAction: (PlayerAction) -> Unit) {
     IconButton(onClick = { onAction(PlayerAction.PlayAsAudio) }, Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Headphones, stringResource(R.string.player_play_as_audio), tint = OnBlack)
     }
-    IconButton(onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.DECODER)) }, Modifier.size(ControlSize)) {
-        Icon(Icons.Filled.Memory, stringResource(R.string.decoder_title), tint = OnBlack)
+    DecoderChip(state, onAction)
+}
+
+/** `HW` or `SW`: the decoder in use, as text like the speed chip, so it is readable without opening the panel. */
+@Composable
+private fun DecoderChip(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    val hardware = state.decoderMode == DecoderMode.HARDWARE_FIRST
+    val short = stringResource(if (hardware) R.string.decoder_short_hardware else R.string.decoder_short_software)
+    val description = stringResource(
+        R.string.player_decoder_current,
+        stringResource(if (hardware) R.string.decoder_hardware else R.string.decoder_software),
+    )
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = ControlSize, minHeight = ControlSize)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = { onAction(PlayerAction.OpenSheet(PlayerSheet.DECODER)) })
+            .padding(horizontal = 4.dp)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(short, color = OnBlack, style = MaterialTheme.typography.labelLarge)
     }
 }
 
