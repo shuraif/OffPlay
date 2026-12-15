@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OffPlay"
+rootProject.name = "OwnPlay"
 include(":app")

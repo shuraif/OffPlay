@@ -17,7 +17,7 @@ data class VideoActionsUiState(
     val info: FileInfo? = null,
     val renameFor: VideoItem? = null,
     val renameError: RenameError? = null,
-    /** Non-null when the system must ask the user before OffPlay may rename someone else's file. */
+    /** Non-null when the system must ask the user before OwnPlay may rename someone else's file. */
     val pendingRenameConsent: PendingIntent? = null,
     /** Non-null while the system delete confirmation should be shown. */
     val pendingDelete: PendingIntent? = null,
