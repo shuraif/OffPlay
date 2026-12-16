@@ -28,6 +28,7 @@ fun WindowAppearance(palette: Palette) {
         controller.isAppearanceLightStatusBars = !palette.isDark
         controller.isAppearanceLightNavigationBars = !palette.isDark
         window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+        FirstFrame.writeBackground(view.context, palette.background.toArgb())
         onDispose {
             controller.isAppearanceLightStatusBars = previousStatus
             controller.isAppearanceLightNavigationBars = previousNavigation

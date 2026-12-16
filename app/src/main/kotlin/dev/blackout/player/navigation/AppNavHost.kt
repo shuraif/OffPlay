@@ -1,5 +1,12 @@
 package dev.blackout.player.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
@@ -15,6 +22,13 @@ import dev.blackout.player.ui.theme.AmoledPalette
 import dev.blackout.player.ui.theme.BlackoutTheme
 import dev.blackout.player.ui.theme.LocalAccentChoice
 import dev.blackout.player.ui.theme.withAccent
+
+/** Material's shared-axis (horizontal) motion for moving deeper into the app and back out of it. */
+private const val MOTION_MS = 300
+private val enter: EnterTransition = slideInHorizontally(tween(MOTION_MS)) { it / 8 } + fadeIn(tween(MOTION_MS))
+private val exit: ExitTransition = slideOutHorizontally(tween(MOTION_MS)) { -it / 8 } + fadeOut(tween(MOTION_MS))
+private val popEnter: EnterTransition = slideInHorizontally(tween(MOTION_MS)) { -it / 8 } + fadeIn(tween(MOTION_MS))
+private val popExit: ExitTransition = slideOutHorizontally(tween(MOTION_MS)) { it / 8 } + fadeOut(tween(MOTION_MS))
 
 /** A request from another app, delivered by `MainActivity` (`onCreate` and `onNewIntent`). */
 data class ExternalPlayRequest(val launch: ExternalLaunch, val token: Long)
@@ -41,26 +55,46 @@ fun AppNavHost(
     }
 
     NavHost(navController = navController, startDestination = FoldersRoute, modifier = modifier) {
-        composable<FoldersRoute> {
+        composable<FoldersRoute>(
+            enterTransition = { enter },
+            exitTransition = { exit },
+            popEnterTransition = { popEnter },
+            popExitTransition = { popExit },
+        ) {
             FoldersScreenRoute(
                 onOpenFolder = { id, name -> navController.navigate(FolderVideosRoute(id, name)) },
                 onOpenSearch = { navController.navigate(SearchRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
             )
         }
-        composable<FolderVideosRoute> {
+        composable<FolderVideosRoute>(
+            enterTransition = { enter },
+            exitTransition = { exit },
+            popEnterTransition = { popEnter },
+            popExitTransition = { popExit },
+        ) {
             FolderVideosScreenRoute(
                 onBack = { navController.popBackStack() },
                 onPlay = { video -> navController.navigate(PlayerRoute(folderId = video.folderId, videoId = video.id)) },
             )
         }
-        composable<SearchRoute> {
+        composable<SearchRoute>(
+            enterTransition = { enter },
+            exitTransition = { exit },
+            popEnterTransition = { popEnter },
+            popExitTransition = { popExit },
+        ) {
             SearchScreenRoute(
                 onBack = { navController.popBackStack() },
                 onPlay = { video -> navController.navigate(PlayerRoute(folderId = video.folderId, videoId = video.id)) },
             )
         }
-        composable<SettingsRoute> {
+        composable<SettingsRoute>(
+            enterTransition = { enter },
+            exitTransition = { exit },
+            popEnterTransition = { popEnter },
+            popExitTransition = { popExit },
+        ) {
             SettingsScreenRoute(onBack = { navController.popBackStack() })
         }
         composable<PlayerRoute> { entry ->
