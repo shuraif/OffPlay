@@ -21,6 +21,7 @@ import dev.blackout.player.feature.permission.PermissionGate
 import dev.blackout.player.navigation.AppNavHost
 import dev.blackout.player.navigation.ExternalPlayRequest
 import dev.blackout.player.ui.theme.BlackoutTheme
+import dev.blackout.player.ui.theme.FirstFrame
 import dev.blackout.player.ui.theme.LocalAccentChoice
 import dev.blackout.player.ui.theme.paletteFor
 import dev.blackout.player.ui.theme.wallpaperIsDark
@@ -48,6 +49,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        // The first frame uses the palette this device showed last, so a light theme does not start on black.
+        FirstFrame.readBackground(this)?.let { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(it)) }
         super.onCreate(savedInstanceState)
         // A recreated activity must not replay the intent that started it.
         if (savedInstanceState == null) handleIntent(intent)
