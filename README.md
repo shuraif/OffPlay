@@ -24,6 +24,8 @@ Requirements: JDK 17, Android SDK 36.
 
 OwnPlay is free software, released under the **GNU General Public License v3.0** (`GPL-3.0`). See [LICENSE](LICENSE).
 
+Source code: <https://github.com/shuraif/OffPlay>. The same link and the list of libraries below are in the app, under Settings → About → Open source licences.
+
 Why GPL: the FFmpeg decoders come from [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`), which is GPL-3.0. Distributing OwnPlay
 therefore requires distributing its complete source under the same license. Anyone who receives a build of OwnPlay is
 entitled to this source.
@@ -38,4 +40,4 @@ entitled to this source.
 | Coil | Apache-2.0 |
 | kotlinx.coroutines, kotlinx.serialization | Apache-2.0 |
 
-This table lists direct dependencies only. A full audit of transitive dependencies is still to do before a public release.
+This table groups the libraries that ship in the release build (read from the resolved dependency tree on 2026-12-16: 193 artifacts, all Apache-2.0 except NextLib). It does not list build plugins or test libraries, which are not in the app. A few small libraries (JSR-305, Guava `failureaccess`, `javax.inject`, JetBrains annotations, JSpecify) publish no licence in their POM, and their individual licences have not been confirmed from source; confirm them before a public release.

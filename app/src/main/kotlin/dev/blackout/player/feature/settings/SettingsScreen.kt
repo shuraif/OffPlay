@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Headphones
@@ -58,9 +59,9 @@ import dev.blackout.player.ui.components.SettingsSwitchRow
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsRoute(onBack: () -> Unit, onOpenLicences: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreen(state, viewModel::onAction, onBack)
+    SettingsScreen(state, viewModel::onAction, onBack, onOpenLicences)
 }
 
 /** Which choice dialog is open. Ephemeral UI state, so it lives here, not in the ViewModel (§1.1). */
@@ -68,7 +69,7 @@ private enum class Picker { THEME, ACCENT, DECODER, RESUME, BACKGROUND, SEEK_STE
 
 /** Settings grouped by what they affect: Playback, Audio, Gestures & controls, Library (CLAUDE.md §5.5). */
 @Composable
-fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, onBack: () -> Unit, onOpenLicences: () -> Unit) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -177,6 +178,15 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                 SettingsChoiceRow(Icons.Filled.FiberNew, stringResource(R.string.settings_new_badge), newBadgeLabel(state.newBadgeDays)) {
                     picker = Picker.NEW_BADGE
                 }
+            }
+
+            SettingsGroup(stringResource(R.string.settings_group_about)) {
+                SettingsChoiceRow(
+                    Icons.Filled.Description,
+                    stringResource(R.string.settings_licences),
+                    stringResource(R.string.settings_licences_desc),
+                    onOpenLicences,
+                )
             }
             Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
