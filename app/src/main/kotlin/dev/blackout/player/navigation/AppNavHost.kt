@@ -16,6 +16,7 @@ import dev.blackout.player.domain.model.ExternalLaunch
 import dev.blackout.player.feature.library.folders.FoldersRoute as FoldersScreenRoute
 import dev.blackout.player.feature.library.search.SearchRoute as SearchScreenRoute
 import dev.blackout.player.feature.library.videos.FolderVideosRoute as FolderVideosScreenRoute
+import dev.blackout.player.feature.licences.LicencesScreen
 import dev.blackout.player.feature.player.PlayerRoute as PlayerScreenRoute
 import dev.blackout.player.feature.settings.SettingsRoute as SettingsScreenRoute
 import dev.blackout.player.ui.theme.AmoledPalette
@@ -95,7 +96,18 @@ fun AppNavHost(
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
-            SettingsScreenRoute(onBack = { navController.popBackStack() })
+            SettingsScreenRoute(
+                onBack = { navController.popBackStack() },
+                onOpenLicences = { navController.navigate(LicencesRoute) },
+            )
+        }
+        composable<LicencesRoute>(
+            enterTransition = { enter },
+            exitTransition = { exit },
+            popEnterTransition = { popEnter },
+            popExitTransition = { popExit },
+        ) {
+            LicencesScreen(onBack = { navController.popBackStack() })
         }
         composable<PlayerRoute> { entry ->
             val external = entry.arguments?.getString("externalUri") != null

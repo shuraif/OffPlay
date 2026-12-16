@@ -17,3 +17,4 @@ data class PlayerRoute(
 )
 
 @Serializable data object SettingsRoute
+@Serializable data object LicencesRoute
