@@ -5,7 +5,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import dev.blackout.player.ui.theme.Black
 
 /** Scaffold pinned to pure black; feature code uses this instead of raw [Scaffold]. */
 @Composable
@@ -19,7 +19,7 @@ fun BlackScaffold(
         modifier = modifier,
         topBar = topBar,
         snackbarHost = { snackbarHostState?.let { BlackSnackbarHost(it) } },
-        containerColor = Color.Black,
+        containerColor = Black,
         contentColor = dev.blackout.player.ui.theme.OnBlack,
         content = content,
     )

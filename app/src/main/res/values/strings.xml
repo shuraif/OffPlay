@@ -98,6 +98,25 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="accent_default">Theme default</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_teal">Teal</string>
+    <string name="theme_amoled">Black (AMOLED)</string>
+    <string name="theme_amoled_desc">Pure black backgrounds. The default.</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_midnight_desc">Deep navy backgrounds with cool blue-grey text.</string>
+    <string name="theme_material_you_dark">Material You (dark)</string>
+    <string name="theme_material_you_dark_desc">Dark colours from your wallpaper, whatever the phone is set to.</string>
+    <string name="theme_material_you_light">Material You (light)</string>
+    <string name="theme_material_you_light_desc">Light colours from your wallpaper, whatever the phone is set to.</string>
+    <string name="theme_material_you_system">Material You (follow system)</string>
+    <string name="theme_material_you_system_desc">Colours from your wallpaper, dark or light to match the phone.</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_decoder">Decoder</string>
     <string name="settings_resume">Resume playback</string>

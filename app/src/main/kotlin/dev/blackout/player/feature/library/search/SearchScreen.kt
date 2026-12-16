@@ -39,6 +39,7 @@ import dev.blackout.player.feature.library.components.VideoActionsHost
 import dev.blackout.player.feature.library.components.VideoCollection
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.components.EmptyState
+import dev.blackout.player.ui.theme.Black
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 import dev.blackout.player.ui.theme.Surface1
@@ -118,8 +119,8 @@ fun SearchScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Black,
-                    scrolledContainerColor = Color.Black,
+                    containerColor = Black,
+                    scrolledContainerColor = Black,
                     navigationIconContentColor = OnBlack,
                     actionIconContentColor = OnBlack,
                 ),

@@ -31,6 +31,8 @@ class SettingsViewModel @Inject constructor(
                 aspectButton = it.aspectButton,
                 timeDisplay = it.timeDisplay,
                 newBadgeDays = it.newBadgeDays,
+                themeChoice = it.themeChoice,
+                accentChoice = it.accentChoice,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -49,6 +51,8 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetUnlockMode -> settings.setUnlockMode(action.mode)
                 is SettingsAction.SetAspectButton -> settings.setAspectButton(action.mode)
                 is SettingsAction.SetTimeDisplay -> settings.setTimeDisplay(action.mode)
+                is SettingsAction.SetTheme -> settings.setThemeChoice(action.choice)
+                is SettingsAction.SetAccent -> settings.setAccentChoice(action.choice)
                 SettingsAction.ShowTutorialAgain -> settings.setGestureTutorialSeen(false)
                 is SettingsAction.SetNewBadgeDays -> settings.setNewBadgeDays(action.days)
             }

@@ -49,6 +49,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setAspectButton(value: AspectButton) = edit { it[SettingsKeys.aspectButton] = value.name }
     suspend fun setTimeDisplay(value: TimeDisplay) = edit { it[SettingsKeys.timeDisplay] = value.name }
     suspend fun setGestureTutorialSeen(value: Boolean) = edit { it[SettingsKeys.gestureTutorialSeen] = value }
+    suspend fun setThemeChoice(value: ThemeChoice) = edit { it[SettingsKeys.themeChoice] = value.name }
+    suspend fun setAccentChoice(value: AccentChoice) = edit { it[SettingsKeys.accentChoice] = value.name }
 
     suspend fun setPreferredAudioLang(value: String?) = edit {
         if (value == null) it.remove(SettingsKeys.preferredAudioLang) else it[SettingsKeys.preferredAudioLang] = value
@@ -99,5 +101,7 @@ internal fun Preferences.toSettings(): Settings {
         aspectButton = enum(SettingsKeys.aspectButton, d.aspectButton),
         timeDisplay = enum(SettingsKeys.timeDisplay, d.timeDisplay),
         gestureTutorialSeen = this[SettingsKeys.gestureTutorialSeen] ?: d.gestureTutorialSeen,
+        themeChoice = enum(SettingsKeys.themeChoice, d.themeChoice),
+        accentChoice = enum(SettingsKeys.accentChoice, d.accentChoice),
     )
 }

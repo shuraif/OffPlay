@@ -1,13 +1,20 @@
 package dev.blackout.player.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-/** The only allowed palette (CLAUDE.md §7.1). Do not add other greys. */
-val Black = Color(0xFF000000)
-val Surface1 = Color(0xFF0D0D0D)
-val Divider = Color(0xFF1F1F1F)
-val OnBlack = Color(0xFFF2F2F2)
-val OnBlackMuted = Color(0xFF9A9A9A)
-val Accent = Color(0xFF3D9BFF)
-val Warn = Color(0xFFFFB020)
-val ErrorRed = Color(0xFFFF5C5C)
+/**
+ * The colour tokens used across the app. They are not constants: each returns the value from the active [Palette], so
+ * they can only be read in composition. The names come from the original AMOLED palette (CLAUDE.md §7.1) and are kept
+ * so call sites did not change; `Black` is the palette's background and `OnBlack` its primary text, whatever the theme.
+ */
+val Black: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.background
+val Surface1: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.surface1
+val Divider: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.divider
+val OnBlack: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onBackground
+val OnBlackMuted: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onMuted
+val Accent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
+val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
+val Warn: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.warn
+val ErrorRed: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.error

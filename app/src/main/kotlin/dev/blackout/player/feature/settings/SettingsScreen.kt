@@ -12,12 +12,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Speed
@@ -36,10 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.blackout.player.R
+import dev.blackout.player.data.settings.AccentChoice
 import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.BackgroundPlay
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.ResumeBehavior
+import dev.blackout.player.data.settings.ThemeChoice
 import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.data.settings.UnlockMode
 import dev.blackout.player.domain.model.NewVideoPolicy
@@ -60,7 +64,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
 }
 
 /** Which choice dialog is open. Ephemeral UI state, so it lives here, not in the ViewModel (§1.1). */
-private enum class Picker { DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, ASPECT, NEW_BADGE }
+private enum class Picker { THEME, ACCENT, DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, ASPECT, NEW_BADGE }
 
 /** Settings grouped by what they affect: Playback, Audio, Gestures & controls, Library (CLAUDE.md §5.5). */
 @Composable
@@ -75,6 +79,16 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
         snackbarHostState = snackbar,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            SettingsGroup(stringResource(R.string.settings_group_appearance)) {
+                SettingsChoiceRow(Icons.Filled.Palette, stringResource(R.string.settings_theme), stringResource(state.themeChoice.labelRes())) {
+                    picker = Picker.THEME
+                }
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.ColorLens, stringResource(R.string.settings_accent), stringResource(state.accentChoice.labelRes())) {
+                    picker = Picker.ACCENT
+                }
+            }
+
             SettingsGroup(stringResource(R.string.settings_group_playback)) {
                 SettingsChoiceRow(Icons.Filled.Memory, stringResource(R.string.settings_decoder), stringResource(state.decoderMode.labelRes())) {
                     picker = Picker.DECODER
@@ -197,6 +211,22 @@ private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (Settings
             onDismiss = close,
             dismissLabel = cancel,
         )
+        Picker.THEME -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_theme),
+            options = ThemeChoice.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
+            selected = state.themeChoice,
+            onSelect = pick { SettingsAction.SetTheme(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
+        Picker.ACCENT -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_accent),
+            options = AccentChoice.entries.map { Triple(it, stringResource(it.labelRes()), null) },
+            selected = state.accentChoice,
+            onSelect = pick { SettingsAction.SetAccent(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
         Picker.BACKGROUND -> SettingsChoiceDialog(
             title = stringResource(R.string.settings_background_play),
             options = BackgroundPlay.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
@@ -276,4 +306,29 @@ private fun AspectButton.descriptionRes(): Int = when (this) {
 private fun UnlockMode.labelRes(): Int = when (this) {
     UnlockMode.TAP -> R.string.unlock_tap
     UnlockMode.LONG_PRESS -> R.string.unlock_long_press
+}
+
+private fun ThemeChoice.labelRes(): Int = when (this) {
+    ThemeChoice.AMOLED -> R.string.theme_amoled
+    ThemeChoice.MIDNIGHT -> R.string.theme_midnight
+    ThemeChoice.MATERIAL_YOU_DARK -> R.string.theme_material_you_dark
+    ThemeChoice.MATERIAL_YOU_LIGHT -> R.string.theme_material_you_light
+    ThemeChoice.MATERIAL_YOU_SYSTEM -> R.string.theme_material_you_system
+}
+
+private fun ThemeChoice.descriptionRes(): Int = when (this) {
+    ThemeChoice.AMOLED -> R.string.theme_amoled_desc
+    ThemeChoice.MIDNIGHT -> R.string.theme_midnight_desc
+    ThemeChoice.MATERIAL_YOU_DARK -> R.string.theme_material_you_dark_desc
+    ThemeChoice.MATERIAL_YOU_LIGHT -> R.string.theme_material_you_light_desc
+    ThemeChoice.MATERIAL_YOU_SYSTEM -> R.string.theme_material_you_system_desc
+}
+
+private fun AccentChoice.labelRes(): Int = when (this) {
+    AccentChoice.DEFAULT -> R.string.accent_default
+    AccentChoice.GREEN -> R.string.accent_green
+    AccentChoice.PURPLE -> R.string.accent_purple
+    AccentChoice.ORANGE -> R.string.accent_orange
+    AccentChoice.PINK -> R.string.accent_pink
+    AccentChoice.TEAL -> R.string.accent_teal
 }

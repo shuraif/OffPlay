@@ -34,12 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.ui.theme.Accent
+import dev.blackout.player.ui.theme.Black
 import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 import dev.blackout.player.ui.theme.Surface1
@@ -126,11 +127,11 @@ fun SettingsSwitchRow(icon: ImageVector, title: String, summary: String?, checke
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
+                checkedThumbColor = OnAccent,
                 checkedTrackColor = Accent,
                 checkedBorderColor = Accent,
                 uncheckedThumbColor = OnBlackMuted,
-                uncheckedTrackColor = Color.Black,
+                uncheckedTrackColor = Black,
                 uncheckedBorderColor = Divider,
             ),
         )

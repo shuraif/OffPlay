@@ -29,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.blackout.player.R
@@ -43,6 +42,7 @@ import dev.blackout.player.ui.components.PanelHeader
 import dev.blackout.player.ui.components.PanelSectionHeader
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 import dev.blackout.player.ui.theme.Surface1
@@ -236,7 +236,7 @@ private fun <T> LabeledChips(label: String, options: List<Pair<T, Int>>, selecte
                     containerColor = Surface1,
                     labelColor = OnBlack,
                     selectedContainerColor = Accent,
-                    selectedLabelColor = Color.Black,
+                    selectedLabelColor = OnAccent,
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,

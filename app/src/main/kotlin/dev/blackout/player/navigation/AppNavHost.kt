@@ -11,6 +11,10 @@ import dev.blackout.player.feature.library.search.SearchRoute as SearchScreenRou
 import dev.blackout.player.feature.library.videos.FolderVideosRoute as FolderVideosScreenRoute
 import dev.blackout.player.feature.player.PlayerRoute as PlayerScreenRoute
 import dev.blackout.player.feature.settings.SettingsRoute as SettingsScreenRoute
+import dev.blackout.player.ui.theme.AmoledPalette
+import dev.blackout.player.ui.theme.BlackoutTheme
+import dev.blackout.player.ui.theme.LocalAccentChoice
+import dev.blackout.player.ui.theme.withAccent
 
 /** A request from another app, delivered by `MainActivity` (`onCreate` and `onNewIntent`). */
 data class ExternalPlayRequest(val launch: ExternalLaunch, val token: Long)
@@ -61,16 +65,19 @@ fun AppNavHost(
         }
         composable<PlayerRoute> { entry ->
             val external = entry.arguments?.getString("externalUri") != null
-            PlayerScreenRoute(
-                onExit = {
-                    // Opened by another app: Back returns to the caller, not the library (§5.1.5).
-                    if (external && navController.previousBackStackEntry?.destination?.route == null) {
-                        onExitExternal()
-                    } else if (!navController.popBackStack()) {
-                        onExitExternal()
-                    }
-                },
-            )
+            // The player is always the black palette, whatever theme the rest of the app uses: video sits on black.
+            BlackoutTheme(AmoledPalette.withAccent(LocalAccentChoice.current)) {
+                PlayerScreenRoute(
+                    onExit = {
+                        // Opened by another app: Back returns to the caller, not the library (§5.1.5).
+                        if (external && navController.previousBackStackEntry?.destination?.route == null) {
+                            onExitExternal()
+                        } else if (!navController.popBackStack()) {
+                            onExitExternal()
+                        }
+                    },
+                )
+            }
         }
     }
 }

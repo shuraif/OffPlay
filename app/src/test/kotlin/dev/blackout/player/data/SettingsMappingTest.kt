@@ -3,10 +3,12 @@ package dev.blackout.player.data
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.blackout.player.data.settings.AccentChoice
 import dev.blackout.player.data.settings.AspectButton
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.data.settings.LibraryViewMode
 import dev.blackout.player.data.settings.Settings
+import dev.blackout.player.data.settings.ThemeChoice
 import dev.blackout.player.data.settings.TimeDisplay
 import dev.blackout.player.data.settings.toSettings
 import dev.blackout.player.domain.model.FolderSort
@@ -72,5 +74,32 @@ class SettingsMappingTest {
             FolderSort(FolderSortField.VIDEO_COUNT, FolderSortField.VIDEO_COUNT.defaultDirection),
             FolderSort.decode("VIDEO_COUNT"),
         )
+    }
+
+    @Test fun `theme choice defaults to amoled and survives a round trip`() {
+        assertEquals(ThemeChoice.AMOLED, mutablePreferencesOf().toSettings().themeChoice)
+        for (choice in ThemeChoice.entries) {
+            val saved = mutablePreferencesOf(stringPreferencesKey("themeChoice") to choice.name)
+            assertEquals(choice, saved.toSettings().themeChoice)
+        }
+        val junk = mutablePreferencesOf(stringPreferencesKey("themeChoice") to "NEON")
+        assertEquals(ThemeChoice.AMOLED, junk.toSettings().themeChoice)
+    }
+
+    @Test fun `theme names saved by earlier test builds fall back to amoled`() {
+        for (old in listOf("DARK", "LIGHT", "SYSTEM", "MATERIAL_YOU")) {
+            val saved = mutablePreferencesOf(stringPreferencesKey("themeChoice") to old)
+            assertEquals(old, ThemeChoice.AMOLED, saved.toSettings().themeChoice)
+        }
+    }
+
+    @Test fun `accent choice defaults to the theme and survives a round trip`() {
+        assertEquals(AccentChoice.DEFAULT, mutablePreferencesOf().toSettings().accentChoice)
+        for (choice in AccentChoice.entries) {
+            val saved = mutablePreferencesOf(stringPreferencesKey("accentChoice") to choice.name)
+            assertEquals(choice, saved.toSettings().accentChoice)
+        }
+        val junk = mutablePreferencesOf(stringPreferencesKey("accentChoice") to "BEIGE")
+        assertEquals(AccentChoice.DEFAULT, junk.toSettings().accentChoice)
     }
 }
