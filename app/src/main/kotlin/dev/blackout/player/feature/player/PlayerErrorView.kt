@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,6 +19,7 @@ import dev.blackout.player.R
 import dev.blackout.player.data.settings.DecoderMode
 import dev.blackout.player.playback.PlayerError
 import dev.blackout.player.ui.theme.Accent
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 
 @Composable
@@ -59,7 +59,7 @@ fun PlayerErrorView(
         if (error is PlayerError.DecoderFailed) {
             Button(
                 onClick = { onAction(PlayerAction.TryDecoder(error.other)) },
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
             ) {
                 Text(stringResource(if (error.other == DecoderMode.SOFTWARE_PREFERRED) R.string.decoder_try_software else R.string.decoder_try_hardware))
             }
@@ -72,7 +72,7 @@ fun PlayerErrorView(
         if (error == PlayerError.FileUnreadable) {
             Button(
                 onClick = onGrantAccess,
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
             ) { Text(stringResource(R.string.error_grant_access)) }
         }
     }

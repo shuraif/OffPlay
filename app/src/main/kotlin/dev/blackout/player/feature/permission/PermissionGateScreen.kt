@@ -36,6 +36,7 @@ import dev.blackout.player.R
 import dev.blackout.player.core.permissions.MediaPermission
 import dev.blackout.player.ui.components.BlackScaffold
 import dev.blackout.player.ui.theme.Accent
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 
 /**
@@ -106,7 +107,7 @@ fun PermissionRationale(
             )
             Button(
                 onClick = if (permanentlyDenied) onOpenSettings else onGrant,
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = androidx.compose.ui.graphics.Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
             ) {
                 Text(stringResource(if (permanentlyDenied) R.string.permission_open_settings else R.string.permission_grant))
             }

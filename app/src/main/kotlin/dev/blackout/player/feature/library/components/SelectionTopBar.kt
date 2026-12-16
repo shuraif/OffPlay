@@ -17,12 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.blackout.player.R
 import dev.blackout.player.ui.components.BlackDropdownMenu
 import dev.blackout.player.ui.components.BlackMenuItem
+import dev.blackout.player.ui.theme.Black
 import dev.blackout.player.ui.theme.OnBlack
 
 /** Contextual top bar while selecting: close, `N selected`, select all, share, delete and a menu (§5.1.4). */
@@ -69,8 +69,8 @@ fun SelectionTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Black,
-            scrolledContainerColor = Color.Black,
+            containerColor = Black,
+            scrolledContainerColor = Black,
             titleContentColor = OnBlack,
             navigationIconContentColor = OnBlack,
             actionIconContentColor = OnBlack,

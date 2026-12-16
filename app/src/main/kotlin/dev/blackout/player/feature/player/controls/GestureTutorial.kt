@@ -36,7 +36,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +47,7 @@ import dev.blackout.player.feature.player.gesture.TutorialProgress
 import dev.blackout.player.feature.player.gesture.TutorialStep
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 import dev.blackout.player.ui.theme.Surface1
@@ -177,7 +177,7 @@ private fun TutorialCard(
                 TextButton(onClick = onSkip) { Text(stringResource(R.string.tutorial_skip_all), color = OnBlackMuted) }
                 Button(
                     onClick = onNext,
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
                 ) { Text(stringResource(if (last) R.string.tutorial_done else R.string.tutorial_next)) }
             }
         }

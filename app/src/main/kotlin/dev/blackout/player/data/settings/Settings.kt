@@ -15,6 +15,16 @@ enum class AspectButton { MODES, RATIOS }
 
 /** What the right-hand time on the player's seek bar shows: how long the video is, or how much is left. */
 enum class TimeDisplay { TOTAL, REMAINING }
+/**
+ * The app's colour theme. [AMOLED] is the original pure-black look and the default; [MIDNIGHT] is deep navy. The three
+ * Material You choices take their colours from the wallpaper: always dark, always light, or dark or light to match the
+ * phone. The player screen stays on the AMOLED palette whatever is chosen. Saved names from earlier test builds that no
+ * longer exist (`DARK`, `LIGHT`, `SYSTEM`, `MATERIAL_YOU`) fall back to [AMOLED].
+ */
+enum class ThemeChoice { AMOLED, MIDNIGHT, MATERIAL_YOU_DARK, MATERIAL_YOU_LIGHT, MATERIAL_YOU_SYSTEM }
+
+/** An accent colour that replaces the theme's own on every screen. [DEFAULT] keeps the theme's accent. */
+enum class AccentChoice { DEFAULT, GREEN, PURPLE, ORANGE, PINK, TEAL }
 enum class SubtitleColor { WHITE, YELLOW }
 enum class SubtitleEdge { OUTLINE, DROP_SHADOW, NONE }
 
@@ -51,4 +61,8 @@ data class Settings(
     val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     /** Not in the §5.5 key list: true once the first-video gesture tutorial has been shown and dismissed. */
     val gestureTutorialSeen: Boolean = false,
+    /** Not in the §5.5 key list; added with colour themes. */
+    val themeChoice: ThemeChoice = ThemeChoice.AMOLED,
+    /** Not in the §5.5 key list; added with colour themes. */
+    val accentChoice: AccentChoice = AccentChoice.DEFAULT,
 )

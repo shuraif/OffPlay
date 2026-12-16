@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import dev.blackout.player.R
+import dev.blackout.player.ui.theme.Black
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.OnBlackMuted
 import dev.blackout.player.ui.theme.Surface1
@@ -77,8 +78,8 @@ fun FolderSearchBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Black,
-            scrolledContainerColor = Color.Black,
+            containerColor = Black,
+            scrolledContainerColor = Black,
             navigationIconContentColor = OnBlack,
             actionIconContentColor = OnBlack,
         ),

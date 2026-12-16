@@ -24,6 +24,7 @@ import dev.blackout.player.ui.components.BlackSidePanel
 import dev.blackout.player.ui.components.PanelHeader
 import dev.blackout.player.ui.theme.Accent
 import dev.blackout.player.ui.theme.Divider
+import dev.blackout.player.ui.theme.OnAccent
 import dev.blackout.player.ui.theme.OnBlack
 import dev.blackout.player.ui.theme.Surface1
 import java.util.Locale
@@ -74,7 +75,7 @@ fun SpeedSheet(
                             containerColor = Surface1,
                             labelColor = OnBlack,
                             selectedContainerColor = Accent,
-                            selectedLabelColor = Color.Black,
+                            selectedLabelColor = OnAccent,
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
