@@ -1,0 +1,188 @@
+name: OwnPlay release
+
+# Builds, signs and publishes OwnPlay. Run it by hand from the Actions tab (workflow_dispatch).
+#
+# Secrets this needs (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64    the release keystore, base64-encoded:  base64 -i release.keystore | pbcopy
+#   ANDROID_KEYSTORE_PASSWORD  the keystore password
+#   ANDROID_KEY_ALIAS          the key alias inside the keystore
+#   ANDROID_KEY_PASSWORD       the key password
+#   GH_PAT                     a personal access token with write access to the Apps repository below
+#
+# The keystore must never be committed. Keep the same keystore for every release: a phone only installs an update
+# over an earlier build if both were signed with the same key.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two releases at once would both bump the same version, so they run one after the other.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  APP_NAME: OwnPlay
+  APPS_REPO: shuraif/Apps
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The new version is written into the working tree only. It is committed after the build succeeds, so a failed
+      # build never leaves a version bump on the branch.
+      - name: Bump versionCode and versionName
+        id: version
+        run: |
+          set -euo pipefail
+          FILE=app/build.gradle.kts
+
+          for key in versionCode versionName; do
+            count=$(grep -cE "^[[:space:]]*${key} = " "$FILE" || true)
+            if [ "$count" != "1" ]; then
+              echo "::error::Expected exactly one '${key} = ' line in $FILE, found $count"
+              exit 1
+            fi
+          done
+
+          OLD_CODE=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+)[[:space:]]*$/\1/p' "$FILE")
+          OLD_NAME=$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)"[[:space:]]*$/\1/p' "$FILE")
+          echo "Current versionCode: $OLD_CODE, versionName: $OLD_NAME"
+
+          NEW_CODE=$((OLD_CODE + 1))
+          # Keep the major.minor already in the file and use the run number as the last part: 0.1.0 -> 0.1.<run>.
+          NEW_NAME="$(echo "$OLD_NAME" | cut -d. -f1-2).${GITHUB_RUN_NUMBER}"
+
+          sed -E -i.bak "s/^([[:space:]]*versionCode = )[0-9]+/\1${NEW_CODE}/" "$FILE"
+          sed -E -i.bak "s/^([[:space:]]*versionName = )\"[^\"]*\"/\1\"${NEW_NAME}\"/" "$FILE"
+          rm -f "$FILE.bak"
+
+          echo "Updated versionCode to $NEW_CODE and versionName to $NEW_NAME"
+          echo "code=$NEW_CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$NEW_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APKs
+        run: ./gradlew :app:assembleRelease
+
+      # The release build is unsigned (the build file has no signing config), and Android will not install an unsigned
+      # APK. The APKs are signed here with the keystore from the secrets, then checked.
+      - name: Sign the APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret for $name is empty or missing. Add the ANDROID_KEY* secrets (see the top of this file); the release is not published unsigned."
+              exit 1
+            fi
+          done
+
+          KEYSTORE="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "Signing with $APKSIGNER"
+
+          mkdir -p signed
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*-unsigned.apk)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "::error::No *-unsigned.apk found in app/build/outputs/apk/release/"
+            exit 1
+          fi
+
+          for apk in "${apks[@]}"; do
+            base=$(basename "$apk" -unsigned.apk)   # app-arm64-v8a-release
+            abi=${base#app-}
+            abi=${abi%-release}                     # arm64-v8a, armeabi-v7a, x86_64, universal
+            out="signed/${APP_NAME}-${VERSION_NAME}-${abi}.apk"
+            "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$out" "$apk"
+            "$APKSIGNER" verify "$out"
+            echo "Signed and verified $out"
+          done
+
+          rm -f "$KEYSTORE"
+          ls -l signed
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ steps.version.outputs.name }}
+          path: signed/
+          retention-days: 10
+
+      - name: Commit version bump
+        id: commit
+        env:
+          NEW_CODE: ${{ steps.version.outputs.code }}
+          NEW_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts
+          git commit -m "chore: bump version to ${NEW_NAME} (${NEW_CODE}) [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          target_commitish: ${{ steps.commit.outputs.sha }}
+          name: ${{ env.APP_NAME }} ${{ steps.version.outputs.name }}
+          body: |
+            ${{ env.APP_NAME }} ${{ steps.version.outputs.name }}. Install the `universal` APK if you are not sure which one you need.
+
+            ${{ env.APP_NAME }} is free software under the GNU General Public License v3.0. The complete source for this build is this repository at tag `v${{ steps.version.outputs.name }}`.
+          files: signed/*.apk
+
+      # One APK goes to the Apps repository: the universal build, which installs on any phone. The per-ABI builds stay on
+      # the release, so the Apps repository's history does not grow by about 55 MB per release.
+      - name: Publish to the Apps repository
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_PAT" ]; then
+            echo "::error::The GH_PAT secret is empty or missing, so the Apps repository cannot be updated."
+            exit 1
+          fi
+
+          git clone --depth 1 "https://x-access-token:${GH_PAT}@github.com/${APPS_REPO}.git" apps
+          mkdir -p "apps/${APP_NAME}"
+          rm -f "apps/${APP_NAME}"/*.apk
+          cp "signed/${APP_NAME}-${VERSION_NAME}-universal.apk" README.md "apps/${APP_NAME}/"
+
+          cd apps
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${APP_NAME}"
+          if git diff --cached --quiet; then
+            echo "Nothing changed in the Apps repository."
+            exit 0
+          fi
+          git commit -m "Add ${APP_NAME} ${VERSION_NAME} (v${VERSION_NAME})"
+          git push
