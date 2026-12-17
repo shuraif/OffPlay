@@ -7,22 +7,46 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Release signing comes from Gradle properties (~/.gradle/gradle.properties) or, failing that, environment variables.
+// Nothing secret is kept in the repository; *.keystore and keystore.properties are git-ignored.
+//   MYAPP_UPLOAD_STORE_FILE, MYAPP_UPLOAD_STORE_PASSWORD, MYAPP_UPLOAD_KEY_ALIAS, MYAPP_UPLOAD_KEY_PASSWORD
+fun signingValue(name: String): String? =
+    (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(name)?.takeIf { it.isNotBlank() }
+
+// An app bundle must not be split by ABI: Play makes the per-ABI APKs from the bundle itself.
+val buildingBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+
 android {
-    namespace = "dev.blackout.player"
+    namespace = "com.ei.ownplayer"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.blackout.player"
+        applicationId = "com.ei.ownplayer"
         minSdk = 33
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 5
         versionName = "0.1.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
+    signingConfigs {
+        val storePath = signingValue("MYAPP_UPLOAD_STORE_FILE")
+        if (storePath != null) {
+            create("release") {
+                storeFile = rootProject.file(storePath).takeIf { it.exists() } ?: file(storePath)
+                storePassword = signingValue("MYAPP_UPLOAD_STORE_PASSWORD")
+                keyAlias = signingValue("MYAPP_UPLOAD_KEY_ALIAS")
+                keyPassword = signingValue("MYAPP_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Left unsigned when no signing details exist (for example the CI build, which signs with apksigner afterwards).
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -44,7 +68,7 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = !buildingBundle
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
