@@ -158,8 +158,9 @@ jobs:
             ${{ env.APP_NAME }} is free software under the GNU General Public License v3.0. The complete source for this build is this repository at tag `v${{ steps.version.outputs.name }}`.
           files: signed/*.apk
 
-      # One APK goes to the Apps repository: the universal build, which installs on any phone. The per-ABI builds stay on
-      # the release, so the Apps repository's history does not grow by about 55 MB per release.
+      # Every signed APK goes to the Apps repository: one per CPU type plus the universal build. The previous release's APKs
+      # are removed first, so the folder only ever holds the latest version. Git keeps the old ones in its history, so the
+      # Apps repository still grows by about 55 MB per release.
       - name: Publish to the Apps repository
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
@@ -174,7 +175,15 @@ jobs:
           git clone --depth 1 "https://x-access-token:${GH_PAT}@github.com/${APPS_REPO}.git" apps
           mkdir -p "apps/${APP_NAME}"
           rm -f "apps/${APP_NAME}"/*.apk
-          cp "signed/${APP_NAME}-${VERSION_NAME}-universal.apk" README.md "apps/${APP_NAME}/"
+
+          # Every signed APK, and a check that all four are there, so a missing build fails the run instead of publishing a gap.
+          shopt -s nullglob
+          apks=(signed/*.apk)
+          if [ "${#apks[@]}" -ne 4 ]; then
+            echo "::error::Expected 4 signed APKs (arm64-v8a, armeabi-v7a, x86_64, universal) but found ${#apks[@]}."
+            exit 1
+          fi
+          cp "${apks[@]}" README.md "apps/${APP_NAME}/"
 
           cd apps
           git config user.name "github-actions[bot]"
