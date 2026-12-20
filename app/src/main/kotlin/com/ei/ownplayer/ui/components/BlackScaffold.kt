@@ -12,12 +12,14 @@ import com.ei.ownplayer.ui.theme.Black
 fun BlackScaffold(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = topBar,
+        bottomBar = bottomBar,
         snackbarHost = { snackbarHostState?.let { BlackSnackbarHost(it) } },
         containerColor = Black,
         contentColor = com.ei.ownplayer.ui.theme.OnBlack,

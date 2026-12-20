@@ -34,6 +34,7 @@ import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.domain.model.VideoItem
 import com.ei.ownplayer.domain.model.VideoSelection
 import com.ei.ownplayer.feature.library.components.VideoActionsAction
+import com.ei.ownplayer.feature.library.components.SelectionBottomBar
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.VideoActionsHost
 import com.ei.ownplayer.feature.library.components.VideoCollection
@@ -81,6 +82,15 @@ fun SearchScreen(
 
     BlackScaffold(
         snackbarHostState = snackbar,
+        bottomBar = {
+            if (selection.isActive) {
+                SelectionBottomBar(
+                    count = selection.count,
+                    allWatched = state.results.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
+                    onAction = onSelection,
+                )
+            }
+        },
         topBar = {
             if (selection.isActive) {
                 SelectionTopBar(selection.count, selection.allSelected(state.results.map { it.id }), onSelection)

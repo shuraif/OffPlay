@@ -58,7 +58,6 @@
     <string name="player_rewind">Rewind %d seconds</string>
     <string name="player_forward">Forward %d seconds</string>
     <string name="player_seek_bar">Seek bar</string>
-    <string name="player_more">More options</string>
     <string name="player_replay">Replay</string>
     <string name="player_resumed">Resumed from %s</string>
     <string name="player_start_over">Start over</string>
@@ -229,7 +228,6 @@
 
     <!-- File actions -->
     <string name="action_more_actions">More actions</string>
-    <string name="action_view_info">View info</string>
     <string name="action_rename">Rename</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
@@ -263,8 +261,9 @@
     <string name="action_clear_selection">Clear selection</string>
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
-    <string name="action_mark_watched">Mark as watched</string>
-    <string name="action_mark_unwatched">Mark as unwatched</string>
+    <string name="action_watched_short">Watched</string>
+    <string name="action_unwatched_short">Unwatched</string>
+    <string name="action_info_short">Info</string>
     <string name="action_select">Select</string>
     <string name="cd_selected">Selected</string>
     <string name="cd_not_selected">Not selected</string>

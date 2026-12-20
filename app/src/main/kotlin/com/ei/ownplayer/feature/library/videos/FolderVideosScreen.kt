@@ -30,6 +30,7 @@ import com.ei.ownplayer.domain.model.VideoSort
 import com.ei.ownplayer.domain.model.VideoSortField
 import com.ei.ownplayer.feature.library.components.SortSheet
 import com.ei.ownplayer.feature.library.components.VideoActionsAction
+import com.ei.ownplayer.feature.library.components.SelectionBottomBar
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.VideoActionsHost
 import com.ei.ownplayer.feature.library.components.VideoCollection
@@ -84,6 +85,15 @@ fun FolderVideosScreen(
 
     BlackScaffold(
         snackbarHostState = snackbar,
+        bottomBar = {
+            if (selection.isActive) {
+                SelectionBottomBar(
+                    count = selection.count,
+                    allWatched = state.videos.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
+                    onAction = onSelection,
+                )
+            }
+        },
         topBar = {
             if (selection.isActive) {
                 SelectionTopBar(selection.count, selection.allSelected(state.videos.map { it.id }), onSelection)
