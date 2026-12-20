@@ -21,6 +21,7 @@ class SettingsViewModel @Inject constructor(
             SettingsUiState(
                 decoderMode = it.decoderMode,
                 resumeBehavior = it.resumeBehavior,
+                afterVideoEnds = it.afterVideoEnds,
                 backgroundPlay = it.backgroundPlay,
                 rememberSpeed = it.rememberSpeed,
                 keepBoost = it.keepBoost,
@@ -42,6 +43,7 @@ class SettingsViewModel @Inject constructor(
             when (action) {
                 is SettingsAction.SetDecoder -> settings.setDecoderMode(action.mode)
                 is SettingsAction.SetResume -> settings.setResumeBehavior(action.behavior)
+                is SettingsAction.SetAfterVideoEnds -> settings.setAfterVideoEnds(action.choice)
                 is SettingsAction.SetBackgroundPlay -> settings.setBackgroundPlay(action.mode)
                 is SettingsAction.SetRememberSpeed -> settings.setRememberSpeed(action.enabled)
                 is SettingsAction.SetKeepBoost -> settings.setKeepBoost(action.enabled)

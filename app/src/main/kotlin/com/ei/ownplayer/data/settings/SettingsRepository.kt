@@ -33,6 +33,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setBackgroundPlay(mode: BackgroundPlay) = edit { it[SettingsKeys.backgroundPlay] = mode.name }
     suspend fun setAllowPassthrough(value: Boolean) = edit { it[SettingsKeys.allowPassthrough] = value }
     suspend fun setResumeBehavior(value: ResumeBehavior) = edit { it[SettingsKeys.resumeBehavior] = value.name }
+    suspend fun setAfterVideoEnds(value: AfterVideoEnds) = edit { it[SettingsKeys.afterVideoEnds] = value.name }
     suspend fun setSeekStepSec(value: Int) = edit { it[SettingsKeys.seekStepSec] = value }
     suspend fun setDefaultSpeed(value: Float) = edit { it[SettingsKeys.defaultSpeed] = value }
     suspend fun setRememberSpeed(value: Boolean) = edit { it[SettingsKeys.rememberSpeed] = value }
@@ -86,6 +87,7 @@ internal fun Preferences.toSettings(): Settings {
         backgroundPlay = enum(SettingsKeys.backgroundPlay, d.backgroundPlay),
         allowPassthrough = this[SettingsKeys.allowPassthrough] ?: d.allowPassthrough,
         resumeBehavior = enum(SettingsKeys.resumeBehavior, d.resumeBehavior),
+        afterVideoEnds = enum(SettingsKeys.afterVideoEnds, d.afterVideoEnds),
         seekStepSec = this[SettingsKeys.seekStepSec] ?: d.seekStepSec,
         defaultSpeed = this[SettingsKeys.defaultSpeed] ?: d.defaultSpeed,
         rememberSpeed = this[SettingsKeys.rememberSpeed] ?: d.rememberSpeed,

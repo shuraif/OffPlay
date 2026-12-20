@@ -131,6 +131,13 @@
     <string name="resume_ask">Ask</string>
     <string name="resume_auto">Automatic</string>
     <string name="resume_never">Never</string>
+    <string name="settings_after_ends">When a video ends</string>
+    <string name="after_ends_next">Play the next video</string>
+    <string name="after_ends_next_desc">Go on to the next video in the folder. After the last one, the player stops.</string>
+    <string name="after_ends_stop">Stop</string>
+    <string name="after_ends_stop_desc">Stay on the last frame. Replay and the controls are shown.</string>
+    <string name="after_ends_list">Back to the list</string>
+    <string name="after_ends_list_desc">Close the player and return to the folder.</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_seek_while_dragging">Preview while scrubbing</string>
     <string name="settings_seek_while_dragging_desc">Move the picture as you drag. Turn off to seek only when you lift your finger.</string>

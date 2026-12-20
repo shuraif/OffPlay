@@ -112,7 +112,7 @@ fun PlayerRoute(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
-    PlayerEffects(viewModel, snackbar)
+    PlayerEffects(viewModel, snackbar, onExitRequest = onExit)
 
     // The notification permission is asked the first time the user picks "Play as audio", not when a video starts:
     // the media notification only matters once sound plays in the background. The answer does not change what
@@ -181,7 +181,7 @@ fun PlayerRoute(
 private val SUBTITLE_MIME_TYPES = arrayOf("text/*", "application/x-subrip", "application/octet-stream", "*/*")
 
 @Composable
-private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState) {
+private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState, onExitRequest: () -> Unit) {
     val context = LocalContext.current
     val resumedText = stringResource(R.string.player_resumed, "%s")
     val startOver = stringResource(R.string.player_start_over)
@@ -212,6 +212,7 @@ private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostStat
                 PlayerEffect.SubtitleUnsupported -> snackbar.showSnackbar(subUnsupported)
                 PlayerEffect.SubtitleLoadFailed -> snackbar.showSnackbar(subFailed)
                 PlayerEffect.MoveToBackground -> context.findActivity()?.moveTaskToBack(true)
+                PlayerEffect.LeaveAfterEnd -> onExitRequest()
             }
         }
     }

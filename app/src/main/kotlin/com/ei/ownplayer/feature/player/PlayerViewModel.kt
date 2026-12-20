@@ -28,6 +28,7 @@ import com.ei.ownplayer.data.media.ExternalMediaResolver
 import com.ei.ownplayer.data.media.SubtitleSidecarFinder
 import com.ei.ownplayer.R
 import com.ei.ownplayer.data.settings.AspectButton
+import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.BackgroundPlay
 import com.ei.ownplayer.data.settings.DecoderMode
 import com.ei.ownplayer.data.settings.ResumeBehavior
@@ -131,6 +132,22 @@ class PlayerViewModel @Inject constructor(
     private var rememberSpeed = false
     private var defaultSpeed = 1f
     private var keepBoost = false
+    /** What happens when a video ends (see [AfterVideoEnds]). */
+    private var afterVideoEnds = AfterVideoEnds.PLAY_NEXT
+    /** The video is paused on its last frame because of the "When a video ends" choice (the player is still READY). */
+    private var pausedAtItemEnd = false
+    /** "Back to list" has already asked the screen to leave; the last video can raise both end signals. */
+    private var leaveRequested = false
+
+    /** True when the current video has played to its end, whether the player reports ENDED or only paused there. */
+    private fun atEnd(p: Player) = p.playbackState == Player.STATE_ENDED || pausedAtItemEnd
+
+    /** "Back to list": once a video ends, ask the screen to leave the player (at most once). Not for "Play as audio". */
+    private fun leaveIfAsked() {
+        if (afterVideoEnds != AfterVideoEnds.BACK_TO_LIST || playAsAudioRequested || leaveRequested) return
+        leaveRequested = true
+        viewModelScope.launch { _effects.send(PlayerEffect.LeaveAfterEnd) }
+    }
     private var boostWarned = false
     private var doubleTapToken = 0L
     private var backgroundPlay = BackgroundPlay.OFF
@@ -159,6 +176,21 @@ class PlayerViewModel @Inject constructor(
         override fun onTracksChanged(tracks: Tracks) = onTracks(tracks)
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = onNewItem(mediaItem)
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) leaveIfAsked()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) {
+                pausedAtItemEnd = false
+            } else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                // With Stop or Back to list the service pauses at the end of every video, and the player then stays in
+                // READY (not ENDED) unless it was the last one, so this is the one signal that covers all of them.
+                pausedAtItemEnd = true
+                leaveIfAsked()
+            }
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             val p = _player.value ?: return
@@ -196,6 +228,7 @@ class PlayerViewModel @Inject constructor(
         rememberSpeed = prefs.rememberSpeed
         defaultSpeed = prefs.defaultSpeed
         keepBoost = prefs.keepBoost
+        afterVideoEnds = prefs.afterVideoEnds
         backgroundPlay = prefs.backgroundPlay
         tutorialSeen = prefs.gestureTutorialSeen
         _state.update {
@@ -341,7 +374,7 @@ class PlayerViewModel @Inject constructor(
             it.copy(
                 isLoading = p.playbackState == Player.STATE_BUFFERING && it.error == null,
                 isPlaying = p.isPlaying,
-                isEnded = p.playbackState == Player.STATE_ENDED,
+                isEnded = atEnd(p),
                 title = p.mediaMetadata.title?.toString() ?: it.title,
                 durationMs = duration,
                 positionMs = if (dragging || scrubbing) it.positionMs else p.currentPosition,
@@ -354,7 +387,7 @@ class PlayerViewModel @Inject constructor(
                 speed = p.playbackParameters.speed,
                 // A successful state clears a previous error (e.g. after switching decoder).
                 error = if (p.playerError == null && p.playbackState != Player.STATE_IDLE) null else it.error,
-                controlsVisible = if (p.playbackState == Player.STATE_ENDED && !it.locked) true else it.controlsVisible,
+                controlsVisible = if (atEnd(p) && !it.locked) true else it.controlsVisible,
             )
         }
         if (p.isPlaying) scheduleHide()
@@ -417,6 +450,7 @@ class PlayerViewModel @Inject constructor(
         val key = item?.mediaId ?: return
         if (key == currentKey) return
         currentKey = key
+        pausedAtItemEnd = false
         choicesAppliedFor = null
         loadedSubtitles.clear()
         subtitleDelayJob?.cancel()
@@ -519,7 +553,7 @@ class PlayerViewModel @Inject constructor(
         val p = _player.value
         when (action) {
             PlayerAction.TogglePlay -> p?.let {
-                if (it.playbackState == Player.STATE_ENDED) it.seekTo(0)
+                if (atEnd(it)) it.seekTo(0)
                 if (it.isPlaying) it.pause() else it.play()
                 showControls()
             }
@@ -642,7 +676,7 @@ class PlayerViewModel @Inject constructor(
     private fun playAsAudio() {
         val p = _player.value ?: return
         playAsAudioRequested = true
-        if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+        if (atEnd(p)) p.seekTo(0)
         p.play()
         viewModelScope.launch { _effects.send(PlayerEffect.MoveToBackground) }
     }
@@ -689,7 +723,7 @@ class PlayerViewModel @Inject constructor(
         val step = _state.value.seekStepSec
         when (zone) {
             TapZone.CENTER -> {
-                if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+                if (atEnd(p)) p.seekTo(0)
                 if (p.isPlaying) p.pause() else p.play()
                 return
             }

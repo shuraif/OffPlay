@@ -19,6 +19,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import com.ei.ownplayer.core.di.ApplicationScope
+import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.DecoderMode
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.domain.repository.ProgressRepository
@@ -77,14 +78,35 @@ class PlaybackService : MediaSessionService() {
         player.addListener(resetBoost)
         boost.attach(player)
         keepBoost = prefs.keepBoost
-        serviceScope.launch { settings.settings.collect { keepBoost = it.keepBoost } }
+        afterVideoEnds = prefs.afterVideoEnds
+        serviceScope.launch {
+            settings.settings.collect {
+                keepBoost = it.keepBoost
+                applyAfterVideoEnds(it.afterVideoEnds)
+            }
+        }
         session = MediaSession.Builder(this, player)
             .setCallback(SessionCallback())
             .setSessionActivity(openAppIntent()) // tapping the media notification returns to the player
             .build()
+        applyAfterVideoEnds(afterVideoEnds) // now that the player is reachable through the session
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /** What the player does at the end of a video (Settings → Playback → When a video ends). */
+    @Volatile private var afterVideoEnds = AfterVideoEnds.PLAY_NEXT
+
+    /**
+     * "Play the next video" lets the queue move on by itself; "Stop" and "Back to list" pause on the last frame of
+     * every video instead, so the screen can show Replay (Stop) or leave (Back to list) rather than the next video
+     * starting. It is set on the service's player because a controller cannot, and it is carried over when the player
+     * is rebuilt for a decoder change.
+     */
+    private fun applyAfterVideoEnds(choice: AfterVideoEnds) {
+        afterVideoEnds = choice
+        (session?.player as? ExoPlayer)?.pauseAtEndOfMediaItems = choice != AfterVideoEnds.PLAY_NEXT
+    }
 
     /** Brings the existing task (with the player screen) to the front; MainActivity is `singleTask`. */
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
@@ -135,6 +157,7 @@ class PlaybackService : MediaSessionService() {
         val replacement = PlayerFactory.build(this, mode).also(::attachDebugLogger)
         replacement.trackSelectionParameters = tracks
         replacement.repeatMode = repeat
+        replacement.pauseAtEndOfMediaItems = afterVideoEnds != AfterVideoEnds.PLAY_NEXT
         replacement.setSeekParameters(seekParameters)
         if (items.isNotEmpty()) {
             replacement.setMediaItems(items, index, position)
