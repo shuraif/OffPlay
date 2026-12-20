@@ -65,4 +65,8 @@ data class Settings(
     val themeChoice: ThemeChoice = ThemeChoice.AMOLED,
     /** Not in the §5.5 key list; added with colour themes. */
     val accentChoice: AccentChoice = AccentChoice.DEFAULT,
+    /** Not in the §5.5 key list; how many videos the user has really watched (see `PlayCountPolicy`). */
+    val completedPlaybacks: Int = 0,
+    /** Not in the §5.5 key list; how many of the `ReviewPolicy` milestones have already been handled. */
+    val reviewPromptsHandled: Int = 0,
 )

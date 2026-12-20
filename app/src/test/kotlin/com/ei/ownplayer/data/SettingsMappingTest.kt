@@ -29,6 +29,16 @@ class SettingsMappingTest {
         assertEquals(false, d.allowPassthrough)
     }
 
+    @Test fun `review counters are read, and a negative stored value is treated as zero`() {
+        val prefs = mutablePreferencesOf(
+            androidx.datastore.preferences.core.intPreferencesKey("completedPlaybacks") to 7,
+            androidx.datastore.preferences.core.intPreferencesKey("reviewPromptsHandled") to -3,
+        )
+        val s = prefs.toSettings()
+        assertEquals(7, s.completedPlaybacks)
+        assertEquals(0, s.reviewPromptsHandled)
+    }
+
     @Test fun `unknown enum values fall back to defaults`() {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("libraryViewMode") to "HOLOGRAM",

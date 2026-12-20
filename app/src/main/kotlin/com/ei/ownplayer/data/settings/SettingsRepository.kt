@@ -52,6 +52,14 @@ class SettingsRepository @Inject constructor(
     suspend fun setThemeChoice(value: ThemeChoice) = edit { it[SettingsKeys.themeChoice] = value.name }
     suspend fun setAccentChoice(value: AccentChoice) = edit { it[SettingsKeys.accentChoice] = value.name }
 
+    /** Counts one more watched video. Atomic, so the service and the UI can never lose an increment. */
+    suspend fun addCompletedPlayback() = edit {
+        it[SettingsKeys.completedPlaybacks] = (it[SettingsKeys.completedPlaybacks] ?: 0) + 1
+    }
+
+    /** Records that the milestones up to [handled] have been dealt with, so they are never asked again. */
+    suspend fun setReviewPromptsHandled(handled: Int) = edit { it[SettingsKeys.reviewPromptsHandled] = handled }
+
     suspend fun setPreferredAudioLang(value: String?) = edit {
         if (value == null) it.remove(SettingsKeys.preferredAudioLang) else it[SettingsKeys.preferredAudioLang] = value
     }
@@ -103,5 +111,7 @@ internal fun Preferences.toSettings(): Settings {
         gestureTutorialSeen = this[SettingsKeys.gestureTutorialSeen] ?: d.gestureTutorialSeen,
         themeChoice = enum(SettingsKeys.themeChoice, d.themeChoice),
         accentChoice = enum(SettingsKeys.accentChoice, d.accentChoice),
+        completedPlaybacks = (this[SettingsKeys.completedPlaybacks] ?: d.completedPlaybacks).coerceAtLeast(0),
+        reviewPromptsHandled = (this[SettingsKeys.reviewPromptsHandled] ?: d.reviewPromptsHandled).coerceAtLeast(0),
     )
 }

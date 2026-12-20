@@ -126,6 +126,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
 
+    // In-app review prompt (Play installs only)
+    implementation(libs.play.review.ktx)
+
     // DI
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
