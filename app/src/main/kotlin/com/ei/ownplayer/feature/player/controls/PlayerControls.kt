@@ -1,5 +1,14 @@
 package com.ei.ownplayer.feature.player.controls
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -170,8 +179,16 @@ private fun SpeedChip(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(value, color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+        // The value cross-fades when the speed changes (1.0x -> 1.25x), instead of snapping.
+        AnimatedContent(targetState = value, transitionSpec = valueFade, label = "speedValue") { shown ->
+            Text(shown, color = OnBlack, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+        }
     }
+}
+
+/** Value labels (speed, decoder, aspect) fade to a new value over a short cross-fade; skipped when animations are off. */
+private val valueFade: AnimatedContentTransitionScope<String>.() -> ContentTransform = {
+    fadeIn(tween(140)).togetherWith(fadeOut(tween(100)))
 }
 
 /**
@@ -208,14 +225,16 @@ private fun AspectButton(state: PlayerUiState, onAction: (PlayerAction) -> Unit)
         Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = OnBlack)
         // The current value beside the icon, so it can be read without opening anything. One line, so a long value
         // is cut with an ellipsis instead of pushing the transport off centre.
-        Text(
-            text = stringResource(state.aspectMode.labelRes),
-            color = OnBlack,
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+        AnimatedContent(targetState = stringResource(state.aspectMode.labelRes), transitionSpec = valueFade, label = "aspectValue") { shown ->
+            Text(
+                text = shown,
+                color = OnBlack,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
     }
 }
 
@@ -282,7 +301,9 @@ private fun DecoderChip(state: PlayerUiState, onAction: (PlayerAction) -> Unit) 
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(short, color = OnBlack, style = MaterialTheme.typography.labelLarge)
+        AnimatedContent(targetState = short, transitionSpec = valueFade, label = "decoderValue") { shown ->
+            Text(shown, color = OnBlack, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -374,7 +395,16 @@ private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> U
             }
         },
     ) {
-        Icon(icon, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp))
+        // The play, pause and replay glyphs cross-fade with a small scale, so a tap reads as a change, not a jump.
+        // Skipped when system animations are off.
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.8f))
+                    .togetherWith(fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.8f))
+            },
+            label = "playPauseIcon",
+        ) { shown -> Icon(shown, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp)) }
     }
     if (seekButtons) {
         ControlButton(Icons.Filled.FastForward, R.string.player_forward, step) { onAction(PlayerAction.SeekBy(step * 1000L)) }

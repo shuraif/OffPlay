@@ -71,8 +71,21 @@ class ThemeChoiceTest {
         )
     }
 
-    @Test fun `the default choice is the original black look`() {
-        assertEquals(ThemeChoice.AMOLED, com.ei.ownplayer.data.settings.Settings().themeChoice)
+    @Test fun `the default is the midnight theme with a green accent`() {
+        val d = com.ei.ownplayer.data.settings.Settings()
+        assertEquals(ThemeChoice.MIDNIGHT, d.themeChoice)
+        assertEquals(AccentChoice.GREEN, d.accentChoice)
+    }
+
+    @Test fun `the default look keeps the contrast the other dark themes are held to`() {
+        // Midnight with the green accent is what a new install shows, so it gets the same 7:1 check as Dark and Light.
+        val p = MidnightPalette.withAccent(AccentChoice.GREEN)
+        for ((surfaceName, surface) in listOf("page" to p.background, "card" to p.surface1)) {
+            assertTrue("accent on $surfaceName", contrast(p.accent, surface) >= 7.0)
+            assertTrue("text on $surfaceName", contrast(p.onBackground, surface) >= 7.0)
+            assertTrue("muted text on $surfaceName", contrast(p.onMuted, surface) >= 7.0)
+        }
+        assertTrue("text on accent", contrast(p.onAccent, p.accent) >= 7.0)
     }
 
     private fun contrast(a: Color, b: Color): Double {

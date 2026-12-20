@@ -422,7 +422,9 @@ private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -
             visible = true,
             kind = indicator.kind,
             percent = indicator.percent,
-            modifier = Modifier.align(if (indicator.kind == LevelKind.BRIGHTNESS) Alignment.CenterStart else Alignment.CenterEnd),
+            // On the side opposite the swipe: brightness is the left half and volume the right, so a finger dragging there
+            // never covers the number it is changing.
+            modifier = Modifier.align(if (indicator.kind == LevelKind.BRIGHTNESS) Alignment.CenterEnd else Alignment.CenterStart),
         )
     }
     state.scrub?.let { scrub ->

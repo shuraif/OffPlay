@@ -26,8 +26,8 @@ data class SettingsUiState(
     val aspectButton: AspectButton = AspectButton.MODES,
     val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,
-    val themeChoice: ThemeChoice = ThemeChoice.AMOLED,
-    val accentChoice: AccentChoice = AccentChoice.DEFAULT,
+    val themeChoice: ThemeChoice = ThemeChoice.MIDNIGHT,
+    val accentChoice: AccentChoice = AccentChoice.GREEN,
 )
 
 sealed interface SettingsAction {

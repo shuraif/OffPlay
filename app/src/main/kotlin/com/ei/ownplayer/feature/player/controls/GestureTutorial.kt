@@ -1,5 +1,10 @@
 package com.ei.ownplayer.feature.player.controls
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,18 +76,27 @@ fun BoxScope.GestureTutorial(
     BoxWithConstraints(Modifier.matchParentSize().safeDrawingPadding()) {
         val wide = maxWidth > maxHeight
         Highlight(step)
-        TutorialCard(
-            progress = progress,
-            step = step,
-            seekStepSec = seekStepSec,
-            onNext = onNext,
-            onSkip = onSkip,
-            modifier = Modifier
-                .align(cardAlignment(step, wide))
-                .padding(16.dp)
-                .width(minOf(340.dp, maxWidth - 32.dp))
-                .heightIn(max = maxHeight - 32.dp),
-        )
+        // Each step's card fades in as the old one fades out, on its own side, so moving on reads as the tutorial
+        // progressing rather than the same card changing its words. Skipped when system animations are off.
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = { fadeIn(tween(220)).togetherWith(fadeOut(tween(160))) },
+            modifier = Modifier.align(Alignment.Center).matchParentSize(),
+            label = "tutorialCard",
+        ) { shownStep ->
+            TutorialCard(
+                progress = progress,
+                step = shownStep,
+                seekStepSec = seekStepSec,
+                onNext = onNext,
+                onSkip = onSkip,
+                modifier = Modifier
+                    .align(cardAlignment(shownStep, wide))
+                    .padding(16.dp)
+                    .width(minOf(340.dp, maxWidth - 32.dp))
+                    .heightIn(max = maxHeight - 32.dp),
+            )
+        }
     }
 }
 

@@ -4,7 +4,7 @@ An offline-first, ad-free, true-black, gesture-driven video player for Android.
 
 - No `INTERNET` permission, no ads, no analytics, no telemetry.
 - Plays local files only: MKV, MP4, WebM, TS and more, with DTS, TrueHD and E-AC-3 audio, and software decoding of H.264/HEVC (including 10-bit) via FFmpeg when the device can't.
-- AMOLED black interface.
+- Dark navy interface with a green accent by default, with a pure AMOLED black theme, Material You colours and other accents to choose from.
 
 ## Status
 
