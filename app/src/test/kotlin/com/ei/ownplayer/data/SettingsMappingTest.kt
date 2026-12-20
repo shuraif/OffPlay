@@ -98,30 +98,30 @@ class SettingsMappingTest {
         )
     }
 
-    @Test fun `theme choice defaults to amoled and survives a round trip`() {
-        assertEquals(ThemeChoice.AMOLED, mutablePreferencesOf().toSettings().themeChoice)
+    @Test fun `theme choice defaults to midnight and survives a round trip`() {
+        assertEquals(ThemeChoice.MIDNIGHT, mutablePreferencesOf().toSettings().themeChoice)
         for (choice in ThemeChoice.entries) {
             val saved = mutablePreferencesOf(stringPreferencesKey("themeChoice") to choice.name)
             assertEquals(choice, saved.toSettings().themeChoice)
         }
         val junk = mutablePreferencesOf(stringPreferencesKey("themeChoice") to "NEON")
-        assertEquals(ThemeChoice.AMOLED, junk.toSettings().themeChoice)
+        assertEquals(ThemeChoice.MIDNIGHT, junk.toSettings().themeChoice)
     }
 
-    @Test fun `theme names saved by earlier test builds fall back to amoled`() {
+    @Test fun `theme names saved by earlier test builds fall back to the default`() {
         for (old in listOf("DARK", "LIGHT", "SYSTEM", "MATERIAL_YOU")) {
             val saved = mutablePreferencesOf(stringPreferencesKey("themeChoice") to old)
-            assertEquals(old, ThemeChoice.AMOLED, saved.toSettings().themeChoice)
+            assertEquals(old, ThemeChoice.MIDNIGHT, saved.toSettings().themeChoice)
         }
     }
 
-    @Test fun `accent choice defaults to the theme and survives a round trip`() {
-        assertEquals(AccentChoice.DEFAULT, mutablePreferencesOf().toSettings().accentChoice)
+    @Test fun `accent choice defaults to green and survives a round trip`() {
+        assertEquals(AccentChoice.GREEN, mutablePreferencesOf().toSettings().accentChoice)
         for (choice in AccentChoice.entries) {
             val saved = mutablePreferencesOf(stringPreferencesKey("accentChoice") to choice.name)
             assertEquals(choice, saved.toSettings().accentChoice)
         }
         val junk = mutablePreferencesOf(stringPreferencesKey("accentChoice") to "BEIGE")
-        assertEquals(AccentChoice.DEFAULT, junk.toSettings().accentChoice)
+        assertEquals(AccentChoice.GREEN, junk.toSettings().accentChoice)
     }
 }

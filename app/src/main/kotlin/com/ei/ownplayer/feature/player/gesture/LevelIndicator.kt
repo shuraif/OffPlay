@@ -42,7 +42,7 @@ import com.ei.ownplayer.ui.theme.Warn
 
 enum class LevelKind { BRIGHTNESS, VOLUME }
 
-/** Vertical pill with an icon, a fill bar and `NN%`, shown at the screen edge of the gesture's side (§5.2.2). */
+/** Vertical pill with an icon, a fill bar and `NN%`. The player puts it on the side opposite the swipe, so the finger never covers it (§5.2.2). */
 @Composable
 fun LevelIndicator(
     visible: Boolean,

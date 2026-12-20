@@ -1,6 +1,10 @@
 package com.ei.ownplayer.feature.player.controls
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -112,7 +116,14 @@ fun ResetZoomChip(visible: Boolean, onReset: () -> Unit, modifier: Modifier = Mo
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UnlockButton(visible: Boolean, longPress: Boolean, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+    // It pops up with a small spring rather than just fading, so the one way out of the lock reads as a button.
+    // Skipped when system animations are off.
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 500f), initialScale = 0.7f),
+        exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.9f),
+        modifier = modifier,
+    ) {
         Surface(
             shape = CircleShape,
             color = Surface1,

@@ -1,5 +1,10 @@
 package com.ei.ownplayer.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -89,7 +94,15 @@ private fun RowIcon(icon: ImageVector) {
 private fun RowText(title: String, summary: String?, modifier: Modifier) {
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.bodyLarge, color = OnBlack)
-        if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = OnBlackMuted)
+        if (summary != null) {
+            // The current value ("Off", "Audio only", "The player shows the time left...") fades to its new text instead
+            // of swapping in one frame, and the row eases to its new height. Skipped when system animations are off.
+            AnimatedContent(
+                targetState = summary,
+                transitionSpec = { fadeIn(tween(180, delayMillis = 60)).togetherWith(fadeOut(tween(120))) },
+                label = "settingSummary",
+            ) { text -> Text(text, style = MaterialTheme.typography.bodyMedium, color = OnBlackMuted) }
+        }
     }
 }
 

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="black">#FF000000</color>
+    <!-- The default theme's page colour (MidnightPalette.background): the window and splash start in it, so a fresh install does not flash black before the navy theme loads. -->
+    <color name="midnight_background">#FF0B1220</color>
     <color name="ic_launcher_background">#FF000000</color>
 </resources>

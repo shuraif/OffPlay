@@ -64,9 +64,9 @@ data class Settings(
     /** Not in the §5.5 key list: true once the first-video gesture tutorial has been shown and dismissed. */
     val gestureTutorialSeen: Boolean = false,
     /** Not in the §5.5 key list; added with colour themes. */
-    val themeChoice: ThemeChoice = ThemeChoice.AMOLED,
+    val themeChoice: ThemeChoice = ThemeChoice.MIDNIGHT,
     /** Not in the §5.5 key list; added with colour themes. */
-    val accentChoice: AccentChoice = AccentChoice.DEFAULT,
+    val accentChoice: AccentChoice = AccentChoice.GREEN,
     /** Not in the §5.5 key list; how many videos the user has really watched (see `PlayCountPolicy`). */
     val completedPlaybacks: Int = 0,
     /** Not in the §5.5 key list; how many of the `ReviewPolicy` milestones have already been handled. */
