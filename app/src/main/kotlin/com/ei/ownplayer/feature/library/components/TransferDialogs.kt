@@ -1,6 +1,14 @@
 package com.ei.ownplayer.feature.library.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -106,7 +116,8 @@ fun DestinationPanel(
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            folders.forEach { folder ->
+            folders.forEachIndexed { index, folder ->
+                StaggeredIn(index) {
                 PanelRow(onClick = { onChoose(folder.path) }) {
                     Icon(Icons.Filled.Folder, contentDescription = null, tint = OnBlackMuted)
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -114,6 +125,7 @@ fun DestinationPanel(
                         Text(folder.path, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(folder.videoCount.toString(), style = MaterialTheme.typography.bodySmall, color = OnBlackMuted, modifier = Modifier.padding(start = 8.dp))
+                }
                 }
             }
         }
@@ -205,11 +217,19 @@ fun TransferProgressDialog(progress: TransferProgress, onCancel: () -> Unit) {
         title = { Text(stringResource(verb, progress.fileIndex, progress.fileCount)) },
         text = {
             Column {
-                Text(progress.currentName, maxLines = 2, overflow = TextOverflow.Ellipsis, color = OnBlack)
+                // The next file's name fades in instead of replacing the last one in one frame.
+                AnimatedContent(
+                    targetState = progress.currentName,
+                    transitionSpec = { fadeIn(tween(160)).togetherWith(fadeOut(tween(120))) },
+                    label = "transferFile",
+                ) { name -> Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, color = OnBlack) }
                 Spacer(Modifier.size(12.dp))
                 val fraction = progress.fraction
                 if (fraction != null) {
-                    LinearProgressIndicator(progress = { fraction }, color = Accent, trackColor = Divider, modifier = Modifier.fillMaxWidth())
+                    // Progress arrives about ten times a second; easing between those updates keeps the bar moving
+                    // smoothly instead of in steps. Skipped when system animations are off.
+                    val smooth by animateFloatAsState(fraction, tween(220, easing = LinearEasing), label = "transferFraction")
+                    LinearProgressIndicator(progress = { smooth }, color = Accent, trackColor = Divider, modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(color = Accent, trackColor = Divider, modifier = Modifier.fillMaxWidth())
                 }
@@ -217,4 +237,23 @@ fun TransferProgressDialog(progress: TransferProgress, onCancel: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel), color = Accent) } },
     )
+}
+
+private const val STAGGER_STEP_MS = 30
+private const val STAGGER_MAX_STEPS = 8
+
+/**
+ * Fades [content] in and lifts it a few dp when it first appears, a little later for each [index], so a list of rows
+ * arrives one after another. The delay stops growing after [STAGGER_MAX_STEPS] rows, so a long list never makes the
+ * last row wait. Plays once per appearance; skipped when system animations are off.
+ */
+@Composable
+private fun StaggeredIn(index: Int, content: @Composable () -> Unit) {
+    val shown = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown.value = true }
+    val delay = minOf(index, STAGGER_MAX_STEPS) * STAGGER_STEP_MS
+    val alpha by animateFloatAsState(if (shown.value) 1f else 0f, tween(180, delayMillis = delay), label = "rowAlpha")
+    val liftPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val lift by animateFloatAsState(if (shown.value) 0f else liftPx, tween(220, delayMillis = delay), label = "rowLift")
+    Box(Modifier.graphicsLayer { this.alpha = alpha; translationY = lift }) { content() }
 }
