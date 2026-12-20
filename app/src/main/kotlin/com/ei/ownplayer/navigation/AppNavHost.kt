@@ -1,6 +1,8 @@
 package com.ei.ownplayer.navigation
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -39,6 +41,7 @@ private val popExit: ExitTransition = slideOutHorizontally(tween(MOTION_MS)) { i
 /** A request from another app, delivered by `MainActivity` (`onCreate` and `onNewIntent`). */
 data class ExternalPlayRequest(val launch: ExternalLaunch, val token: Long)
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavHost(
     externalRequest: ExternalPlayRequest?,
@@ -62,18 +65,24 @@ fun AppNavHost(
         onExternalHandled()
     }
 
-    NavHost(navController = navController, startDestination = FoldersRoute, modifier = modifier) {
+    // One shared-transition layout around the whole host, so an element can travel from one screen to the next
+    // (a folder's name into its video list's title). Screens get the scope through [ProvideNavScope].
+    SharedTransitionLayout(modifier) {
+    val sharedLayout = this
+    NavHost(navController = navController, startDestination = FoldersRoute) {
         composable<FoldersRoute>(
             enterTransition = { enter },
             exitTransition = { exit },
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
+            ProvideNavScope(sharedLayout, this) {
             FoldersScreenRoute(
                 onOpenFolder = { id, name -> navController.navigate(FolderVideosRoute(id, name)) },
                 onOpenSearch = { navController.navigate(SearchRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
             )
+            }
         }
         composable<FolderVideosRoute>(
             enterTransition = { enter },
@@ -81,10 +90,12 @@ fun AppNavHost(
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
+            ProvideNavScope(sharedLayout, this) {
             FolderVideosScreenRoute(
                 onBack = { navController.popBackStack() },
                 onPlay = { video -> navController.navigate(PlayerRoute(folderId = video.folderId, videoId = video.id)) },
             )
+            }
         }
         composable<SearchRoute>(
             enterTransition = { enter },
@@ -132,6 +143,7 @@ fun AppNavHost(
                 )
             }
         }
+    }
     }
 }
 

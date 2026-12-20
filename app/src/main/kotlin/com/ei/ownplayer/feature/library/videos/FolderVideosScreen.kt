@@ -41,6 +41,8 @@ import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
 import com.ei.ownplayer.ui.components.EmptyState
 import com.ei.ownplayer.ui.components.StateCrossfade
+import com.ei.ownplayer.navigation.folderNameKey
+import com.ei.ownplayer.navigation.sharedAcrossScreens
 
 @Composable
 fun FolderVideosRoute(
@@ -54,6 +56,7 @@ fun FolderVideosRoute(
     val onSelection = viewModel.actions::onAction
     FolderVideosScreen(
         title = viewModel.folderName,
+        folderId = viewModel.folderId,
         state = state,
         selection = actionsState.selection,
         onAction = viewModel::onAction,
@@ -74,6 +77,8 @@ fun FolderVideosRoute(
 @Composable
 fun FolderVideosScreen(
     title: String,
+    /** The folder's id, so its title can travel from the folders screen. `-1` (previews) shares nothing. */
+    folderId: Long = -1L,
     state: FolderVideosUiState,
     onAction: (FolderVideosAction) -> Unit,
     onBack: () -> Unit,
@@ -122,7 +127,7 @@ fun FolderVideosScreen(
                             searching = false
                         },
                     )
-                    FolderTopBar.TITLE -> BlackTopBar(title = title, onBack = onBack, actions = {
+                    FolderTopBar.TITLE -> BlackTopBar(title = title, onBack = onBack, titleModifier = Modifier.sharedAcrossScreens(folderNameKey(folderId)), actions = {
                         IconButton(onClick = { searching = true }) {
                             Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                         }

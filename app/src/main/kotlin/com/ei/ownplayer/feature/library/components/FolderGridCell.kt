@@ -20,6 +20,8 @@ import com.ei.ownplayer.R
 import com.ei.ownplayer.core.common.SizeFormat
 import com.ei.ownplayer.domain.model.FolderKindPolicy
 import com.ei.ownplayer.domain.model.VideoFolder
+import com.ei.ownplayer.navigation.folderNameKey
+import com.ei.ownplayer.navigation.sharedAcrossScreens
 import com.ei.ownplayer.ui.theme.OnBlack
 import com.ei.ownplayer.ui.theme.OnBlackMuted
 
@@ -52,7 +54,7 @@ fun FolderGridCell(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp).sharedInViewSwitch("folder-name-${folder.id}"),
+                modifier = Modifier.padding(top = 8.dp).sharedInViewSwitch("folder-name-${folder.id}").sharedAcrossScreens(folderNameKey(folder.id)),
             )
             Text(
                 text = pluralStringResource(R.plurals.video_count, folder.videoCount, folder.videoCount),
