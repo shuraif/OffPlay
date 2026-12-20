@@ -10,6 +10,7 @@ internal object SettingsKeys {
     val backgroundPlay = stringPreferencesKey("backgroundPlay")
     val allowPassthrough = booleanPreferencesKey("allowPassthrough")
     val resumeBehavior = stringPreferencesKey("resumeBehavior")
+    val afterVideoEnds = stringPreferencesKey("afterVideoEnds")
     val seekStepSec = intPreferencesKey("seekStepSec")
     val defaultSpeed = floatPreferencesKey("defaultSpeed")
     val rememberSpeed = booleanPreferencesKey("rememberSpeed")

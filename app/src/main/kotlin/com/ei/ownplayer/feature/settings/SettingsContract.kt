@@ -2,6 +2,7 @@ package com.ei.ownplayer.feature.settings
 
 import androidx.compose.runtime.Immutable
 import com.ei.ownplayer.data.settings.AccentChoice
+import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.AspectButton
 import com.ei.ownplayer.data.settings.BackgroundPlay
 import com.ei.ownplayer.data.settings.DecoderMode
@@ -16,6 +17,7 @@ import com.ei.ownplayer.domain.model.NewVideoPolicy
 data class SettingsUiState(
     val decoderMode: DecoderMode = DecoderMode.HARDWARE_FIRST,
     val resumeBehavior: ResumeBehavior = ResumeBehavior.AUTO,
+    val afterVideoEnds: AfterVideoEnds = AfterVideoEnds.PLAY_NEXT,
     val backgroundPlay: BackgroundPlay = BackgroundPlay.OFF,
     val rememberSpeed: Boolean = false,
     val keepBoost: Boolean = false,
@@ -33,6 +35,7 @@ data class SettingsUiState(
 sealed interface SettingsAction {
     data class SetDecoder(val mode: DecoderMode) : SettingsAction
     data class SetResume(val behavior: ResumeBehavior) : SettingsAction
+    data class SetAfterVideoEnds(val choice: AfterVideoEnds) : SettingsAction
     data class SetBackgroundPlay(val mode: BackgroundPlay) : SettingsAction
     data class SetRememberSpeed(val enabled: Boolean) : SettingsAction
     data class SetKeepBoost(val enabled: Boolean) : SettingsAction

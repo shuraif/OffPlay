@@ -181,4 +181,6 @@ sealed interface PlayerEffect {
     data object SubtitleLoadFailed : PlayerEffect
     /** Send the app to the background so audio continues (after "Play as audio"). */
     data object MoveToBackground : PlayerEffect
+    /** A video ended and the setting says to return to the folder list. */
+    data object LeaveAfterEnd : PlayerEffect
 }

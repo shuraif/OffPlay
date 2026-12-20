@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.material3.SnackbarHostState
@@ -44,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ei.ownplayer.R
 import com.ei.ownplayer.core.permissions.NotificationPermission
 import com.ei.ownplayer.data.settings.AccentChoice
+import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.AspectButton
 import com.ei.ownplayer.data.settings.BackgroundPlay
 import com.ei.ownplayer.data.settings.DecoderMode
@@ -85,7 +87,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLicences: () -> Unit, viewModel: Set
 }
 
 /** Which choice dialog is open. Ephemeral UI state, so it lives here, not in the ViewModel (§1.1). */
-private enum class Picker { THEME, ACCENT, DECODER, RESUME, BACKGROUND, SEEK_STEP, UNLOCK, ASPECT, NEW_BADGE }
+private enum class Picker { THEME, ACCENT, DECODER, RESUME, AFTER_ENDS, BACKGROUND, SEEK_STEP, UNLOCK, ASPECT, NEW_BADGE }
 
 /** Settings grouped by what they affect: Playback, Audio, Gestures & controls, Library (CLAUDE.md §5.5). */
 @Composable
@@ -117,6 +119,10 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                 SettingsRowDivider()
                 SettingsChoiceRow(Icons.Filled.History, stringResource(R.string.settings_resume), stringResource(state.resumeBehavior.labelRes())) {
                     picker = Picker.RESUME
+                }
+                SettingsRowDivider()
+                SettingsChoiceRow(Icons.Filled.SkipNext, stringResource(R.string.settings_after_ends), stringResource(state.afterVideoEnds.labelRes())) {
+                    picker = Picker.AFTER_ENDS
                 }
                 SettingsRowDivider()
                 SettingsSwitchRow(
@@ -241,6 +247,14 @@ private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (Settings
             onDismiss = close,
             dismissLabel = cancel,
         )
+        Picker.AFTER_ENDS -> SettingsChoiceDialog(
+            title = stringResource(R.string.settings_after_ends),
+            options = AfterVideoEnds.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
+            selected = state.afterVideoEnds,
+            onSelect = pick { SettingsAction.SetAfterVideoEnds(it) },
+            onDismiss = close,
+            dismissLabel = cancel,
+        )
         Picker.THEME -> SettingsChoiceDialog(
             title = stringResource(R.string.settings_theme),
             options = ThemeChoice.entries.map { Triple(it, stringResource(it.labelRes()), stringResource(it.descriptionRes())) },
@@ -304,6 +318,18 @@ private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (Settings
 @Composable
 private fun newBadgeLabel(days: Int): String =
     stringResource(if (days == 1) R.string.settings_new_badge_day else R.string.settings_new_badge_days, days)
+
+private fun AfterVideoEnds.labelRes(): Int = when (this) {
+    AfterVideoEnds.PLAY_NEXT -> R.string.after_ends_next
+    AfterVideoEnds.STOP -> R.string.after_ends_stop
+    AfterVideoEnds.BACK_TO_LIST -> R.string.after_ends_list
+}
+
+private fun AfterVideoEnds.descriptionRes(): Int = when (this) {
+    AfterVideoEnds.PLAY_NEXT -> R.string.after_ends_next_desc
+    AfterVideoEnds.STOP -> R.string.after_ends_stop_desc
+    AfterVideoEnds.BACK_TO_LIST -> R.string.after_ends_list_desc
+}
 
 private fun ResumeBehavior.labelRes(): Int = when (this) {
     ResumeBehavior.ASK -> R.string.resume_ask

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ei.ownplayer.data.settings.AccentChoice
+import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.AspectButton
 import com.ei.ownplayer.data.settings.DecoderMode
 import com.ei.ownplayer.data.settings.LibraryViewMode
@@ -49,6 +50,16 @@ class SettingsMappingTest {
         assertEquals(LibraryViewMode.LIST, s.libraryViewMode)
         assertEquals(LibraryViewMode.LIST, mutablePreferencesOf().toSettings().folderViewMode)
         assertEquals(LibraryViewMode.LIST, mutablePreferencesOf(stringPreferencesKey("folderViewMode") to "HOLOGRAM").toSettings().folderViewMode)
+    }
+
+    @Test fun `when a video ends defaults to playing the next one and survives a round trip`() {
+        assertEquals(AfterVideoEnds.PLAY_NEXT, mutablePreferencesOf().toSettings().afterVideoEnds)
+        for (choice in AfterVideoEnds.entries) {
+            val saved = mutablePreferencesOf(stringPreferencesKey("afterVideoEnds") to choice.name)
+            assertEquals(choice, saved.toSettings().afterVideoEnds)
+        }
+        val junk = mutablePreferencesOf(stringPreferencesKey("afterVideoEnds") to "EXPLODE")
+        assertEquals(AfterVideoEnds.PLAY_NEXT, junk.toSettings().afterVideoEnds)
     }
 
     @Test fun `unknown enum values fall back to defaults`() {

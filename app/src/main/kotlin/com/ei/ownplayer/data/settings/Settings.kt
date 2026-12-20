@@ -7,6 +7,9 @@ import com.ei.ownplayer.domain.model.VideoSort
 enum class DecoderMode { HARDWARE_FIRST, SOFTWARE_PREFERRED }
 enum class BackgroundPlay { OFF, AUDIO_ONLY, AUDIO_WHEN_SCREEN_OFF }
 enum class ResumeBehavior { ASK, AUTO, NEVER }
+
+/** What the player does when a video ends: move on to the next in the folder, stay on the last frame, or leave. */
+enum class AfterVideoEnds { PLAY_NEXT, STOP, BACK_TO_LIST }
 enum class LibraryViewMode { LIST, GRID }
 enum class UnlockMode { TAP, LONG_PRESS }
 
@@ -34,6 +37,8 @@ data class Settings(
     val backgroundPlay: BackgroundPlay = BackgroundPlay.OFF,
     val allowPassthrough: Boolean = false,
     val resumeBehavior: ResumeBehavior = ResumeBehavior.AUTO,
+    /** Not in the §5.5 key list; added with the "When a video ends" choice. */
+    val afterVideoEnds: AfterVideoEnds = AfterVideoEnds.PLAY_NEXT,
     val seekStepSec: Int = 10,
     val defaultSpeed: Float = 1.0f,
     val rememberSpeed: Boolean = false,
