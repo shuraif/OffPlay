@@ -31,8 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
@@ -138,13 +136,13 @@ fun PlayerControls(
 
 /**
  * Aspect at the start, rotate at the end, the transport centred between them (equal-weight sides keep it exactly
- * centred). Landscape adds the ±N-second buttons and puts speed beside rotate. PiP arrives with Milestone 4.
+ * centred). Landscape puts speed beside rotate. PiP arrives with Milestone 4.
  */
 @Composable
 private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wide: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Start) { AspectButton(state, onAction) }
-        TransportButtons(state, onAction, seekButtons = wide)
+        TransportButtons(state, onAction)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (wide) SpeedChip(state, onAction)
             RotateButton(onAction)
@@ -367,16 +365,14 @@ private fun TimeText(text: String) {
 }
 
 /**
- * Previous, (rewind), play/pause, (forward), next. Without [seekButtons] the ±N-second seeks are TalkBack actions on the
- * play button instead, so screen-reader users keep them (§7.3).
+ * Previous, play/pause, next, in both orientations. The ±N-second seeks have no buttons: double-tapping a side of the
+ * picture and the seek bar do the work, and TalkBack gets both seeks as custom actions on the play button, so
+ * screen-reader users keep them (§7.3).
  */
 @Composable
-private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> Unit, seekButtons: Boolean) {
+private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
     val step = state.seekStepSec
     ControlButton(Icons.Filled.SkipPrevious, R.string.player_previous, enabled = true) { onAction(PlayerAction.Previous) }
-    if (seekButtons) {
-        ControlButton(Icons.Filled.FastRewind, R.string.player_rewind, step) { onAction(PlayerAction.SeekBy(-step * 1000L)) }
-    }
     val (icon, label) = when {
         state.isEnded -> Icons.Filled.Replay to R.string.player_replay
         state.isPlaying -> Icons.Filled.Pause to R.string.player_pause
@@ -387,12 +383,10 @@ private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> U
     IconButton(
         onClick = { onAction(PlayerAction.TogglePlay) },
         modifier = Modifier.size(64.dp).semantics {
-            if (!seekButtons) {
-                customActions = listOf(
-                    CustomAccessibilityAction(rewindLabel) { onAction(PlayerAction.SeekBy(-step * 1000L)); true },
-                    CustomAccessibilityAction(forwardLabel) { onAction(PlayerAction.SeekBy(step * 1000L)); true },
-                )
-            }
+            customActions = listOf(
+                CustomAccessibilityAction(rewindLabel) { onAction(PlayerAction.SeekBy(-step * 1000L)); true },
+                CustomAccessibilityAction(forwardLabel) { onAction(PlayerAction.SeekBy(step * 1000L)); true },
+            )
         },
     ) {
         // The play, pause and replay glyphs cross-fade with a small scale, so a tap reads as a change, not a jump.
@@ -405,9 +399,6 @@ private fun TransportButtons(state: PlayerUiState, onAction: (PlayerAction) -> U
             },
             label = "playPauseIcon",
         ) { shown -> Icon(shown, stringResource(label), tint = OnBlack, modifier = Modifier.size(44.dp)) }
-    }
-    if (seekButtons) {
-        ControlButton(Icons.Filled.FastForward, R.string.player_forward, step) { onAction(PlayerAction.SeekBy(step * 1000L)) }
     }
     ControlButton(Icons.Filled.SkipNext, R.string.player_next, enabled = state.hasNext) { onAction(PlayerAction.Next) }
 }
