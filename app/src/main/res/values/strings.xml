@@ -258,6 +258,7 @@
         <item quantity="other">%d selected</item>
     </plurals>
     <string name="action_select_all">Select all</string>
+    <string name="action_deselect_all">Deselect all</string>
     <string name="action_clear_selection">Clear selection</string>
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
