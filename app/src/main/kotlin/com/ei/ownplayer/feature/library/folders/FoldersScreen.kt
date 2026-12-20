@@ -39,6 +39,7 @@ import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
 import com.ei.ownplayer.ui.components.EmptyState
+import com.ei.ownplayer.ui.components.StateCrossfade
 
 @Composable
 fun FoldersRoute(
@@ -89,24 +90,26 @@ fun FoldersScreen(
             onRefresh = { onAction(FoldersAction.Refresh) },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            if (!state.isLoading && state.folders.isEmpty()) {
+            StateCrossfade(state = !state.isLoading && state.folders.isEmpty(), modifier = Modifier.fillMaxSize()) { empty ->
+            if (empty) {
                 EmptyState(stringResource(R.string.empty_folders))
             } else {
                 ViewModeTransition(state.viewMode, Modifier.fillMaxSize()) { mode ->
                     if (mode == LibraryViewMode.GRID) {
                         LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 140.dp), modifier = Modifier.fillMaxSize()) {
                             gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                                FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                                FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) }, modifier = Modifier.animateItem())
                             }
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxSize()) {
                             items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                                FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                                FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) }, modifier = Modifier.animateItem())
                             }
                         }
                     }
                 }
+            }
             }
         }
     }

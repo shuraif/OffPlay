@@ -30,6 +30,8 @@ import com.ei.ownplayer.domain.model.VideoSort
 import com.ei.ownplayer.domain.model.VideoSortField
 import com.ei.ownplayer.feature.library.components.SortSheet
 import com.ei.ownplayer.feature.library.components.VideoActionsAction
+import com.ei.ownplayer.feature.library.components.SelectionBarSlot
+import com.ei.ownplayer.feature.library.components.SelectionBarState
 import com.ei.ownplayer.feature.library.components.SelectionBottomBar
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.VideoActionsHost
@@ -38,6 +40,7 @@ import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
 import com.ei.ownplayer.ui.components.EmptyState
+import com.ei.ownplayer.ui.components.StateCrossfade
 
 @Composable
 fun FolderVideosRoute(
@@ -86,45 +89,55 @@ fun FolderVideosScreen(
     BlackScaffold(
         snackbarHostState = snackbar,
         bottomBar = {
-            if (selection.isActive) {
-                SelectionBottomBar(
-                    count = selection.count,
-                    allWatched = state.videos.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
-                    onAction = onSelection,
-                )
+            SelectionBarSlot(
+                if (selection.isActive) {
+                    SelectionBarState(
+                        count = selection.count,
+                        allWatched = state.videos.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
+                    )
+                } else {
+                    null
+                },
+            ) { bar ->
+                SelectionBottomBar(count = bar.count, allWatched = bar.allWatched, onAction = onSelection)
             }
         },
         topBar = {
-            if (selection.isActive) {
-                SelectionTopBar(selection.count, selection.allSelected(state.videos.map { it.id }), onSelection)
-                return@BlackScaffold
+            val bar = when {
+                selection.isActive -> FolderTopBar.SELECTION
+                searching -> FolderTopBar.SEARCH
+                else -> FolderTopBar.TITLE
             }
-            if (searching) {
-                FolderSearchBar(
-                    query = state.query,
-                    onQueryChange = { onAction(FolderVideosAction.QueryChanged(it)) },
-                    onClose = {
-                        // Closing the field also drops the filter, so the folder is never left silently filtered.
-                        onAction(FolderVideosAction.QueryChanged(""))
-                        searching = false
-                    },
-                )
-                return@BlackScaffold
-            }
-            BlackTopBar(title = title, onBack = onBack, actions = {
-                IconButton(onClick = { searching = true }) {
-                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
-                }
-                IconButton(onClick = { onAction(FolderVideosAction.ToggleViewMode) }) {
-                    Icon(
-                        imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = stringResource(if (isGrid) R.string.action_view_list else R.string.action_view_grid),
+            // The three top bars fade into one another (selecting, searching, the normal title bar) instead of swapping in one frame.
+            StateCrossfade(state = bar) { shown ->
+                when (shown) {
+                    FolderTopBar.SELECTION ->
+                        SelectionTopBar(selection.count, selection.allSelected(state.videos.map { it.id }), onSelection)
+                    FolderTopBar.SEARCH -> FolderSearchBar(
+                        query = state.query,
+                        onQueryChange = { onAction(FolderVideosAction.QueryChanged(it)) },
+                        onClose = {
+                            // Closing the field also drops the filter, so the folder is never left silently filtered.
+                            onAction(FolderVideosAction.QueryChanged(""))
+                            searching = false
+                        },
                     )
+                    FolderTopBar.TITLE -> BlackTopBar(title = title, onBack = onBack, actions = {
+                        IconButton(onClick = { searching = true }) {
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                        }
+                        IconButton(onClick = { onAction(FolderVideosAction.ToggleViewMode) }) {
+                            Icon(
+                                imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
+                                contentDescription = stringResource(if (isGrid) R.string.action_view_list else R.string.action_view_grid),
+                            )
+                        }
+                        IconButton(onClick = { showSort = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+                        }
+                    })
                 }
-                IconButton(onClick = { showSort = true }) {
-                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
-                }
-            })
+            }
         },
     ) { padding ->
         // Pull down to re-scan the library, like the folders screen (§5.1.3).
@@ -133,7 +146,8 @@ fun FolderVideosScreen(
             onRefresh = { onAction(FolderVideosAction.Refresh) },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            if (!state.isLoading && state.videos.isEmpty()) {
+            StateCrossfade(state = !state.isLoading && state.videos.isEmpty(), modifier = Modifier.fillMaxSize()) { empty ->
+            if (empty) {
                 val filtered = state.query.isNotBlank()
                 EmptyState(
                     stringResource(if (filtered) R.string.empty_search_no_results else R.string.empty_folder_videos),
@@ -151,6 +165,7 @@ fun FolderVideosScreen(
                     contentPadding = PaddingValues(),
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
             }
         }
     }
@@ -170,3 +185,6 @@ fun FolderVideosScreen(
         )
     }
 }
+
+/** Which top bar the folder-videos screen shows, named so the screen can fade between them. */
+private enum class FolderTopBar { TITLE, SEARCH, SELECTION }

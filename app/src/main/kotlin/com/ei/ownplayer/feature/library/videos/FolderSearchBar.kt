@@ -1,6 +1,12 @@
 package com.ei.ownplayer.feature.library.videos
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -52,6 +58,13 @@ fun FolderSearchBar(
             }
         },
         title = {
+            // The field grows leftwards out of the search icon's side when the bar opens, instead of appearing whole.
+            // Skipped when system animations are off.
+            val opening = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(
+                visibleState = opening,
+                enter = expandHorizontally(tween(240), expandFrom = Alignment.End) + fadeIn(tween(200)),
+            ) {
             TextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -69,6 +82,7 @@ fun FolderSearchBar(
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             )
+            }
         },
         actions = {
             if (query.isNotEmpty()) {

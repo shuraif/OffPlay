@@ -34,7 +34,10 @@ import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.domain.model.VideoItem
 import com.ei.ownplayer.domain.model.VideoSelection
 import com.ei.ownplayer.feature.library.components.VideoActionsAction
+import com.ei.ownplayer.feature.library.components.SelectionBarSlot
+import com.ei.ownplayer.feature.library.components.SelectionBarState
 import com.ei.ownplayer.feature.library.components.SelectionBottomBar
+import com.ei.ownplayer.ui.components.StateCrossfade
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.VideoActionsHost
 import com.ei.ownplayer.feature.library.components.VideoCollection
@@ -83,20 +86,25 @@ fun SearchScreen(
     BlackScaffold(
         snackbarHostState = snackbar,
         bottomBar = {
-            if (selection.isActive) {
-                SelectionBottomBar(
-                    count = selection.count,
-                    allWatched = state.results.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
-                    onAction = onSelection,
-                )
+            SelectionBarSlot(
+                if (selection.isActive) {
+                    SelectionBarState(
+                        count = selection.count,
+                        allWatched = state.results.filter { it.id in selection.ids }.let { picked -> picked.isNotEmpty() && picked.all { it.watched } },
+                    )
+                } else {
+                    null
+                },
+            ) { bar ->
+                SelectionBottomBar(count = bar.count, allWatched = bar.allWatched, onAction = onSelection)
             }
         },
         topBar = {
-            if (selection.isActive) {
+            // The selection bar and the search field fade into one another instead of swapping in one frame.
+            StateCrossfade(state = selection.isActive) { selecting ->
+            if (selecting) {
                 SelectionTopBar(selection.count, selection.allSelected(state.results.map { it.id }), onSelection)
-                return@BlackScaffold
-            }
-            TopAppBar(
+            } else TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -135,14 +143,19 @@ fun SearchScreen(
                     actionIconContentColor = OnBlack,
                 ),
             )
+            }
         },
     ) { padding ->
-        when {
-            state.query.isBlank() ->
-                EmptyState(stringResource(R.string.empty_search_idle), Modifier.fillMaxSize())
-            state.results.isEmpty() ->
-                EmptyState(stringResource(R.string.empty_search_no_results), Modifier.fillMaxSize())
-            else -> VideoCollection(
+        val body = when {
+            state.query.isBlank() -> SearchBody.IDLE
+            state.results.isEmpty() -> SearchBody.NO_RESULTS
+            else -> SearchBody.RESULTS
+        }
+        StateCrossfade(state = body, modifier = Modifier.fillMaxSize()) { shown ->
+            when (shown) {
+                SearchBody.IDLE -> EmptyState(stringResource(R.string.empty_search_idle), Modifier.fillMaxSize())
+                SearchBody.NO_RESULTS -> EmptyState(stringResource(R.string.empty_search_no_results), Modifier.fillMaxSize())
+                SearchBody.RESULTS -> VideoCollection(
                 videos = state.results,
                 newIds = state.newIds,
                 viewMode = LibraryViewMode.LIST,
@@ -152,6 +165,10 @@ fun SearchScreen(
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
             )
+            }
         }
     }
 }
+
+/** The three states of the search body, named so the screen can fade between them. */
+private enum class SearchBody { IDLE, NO_RESULTS, RESULTS }
