@@ -261,6 +261,8 @@
     <string name="action_clear_selection">Clear selection</string>
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_move">Move</string>
     <string name="action_watched_short">Watched</string>
     <string name="action_unwatched_short">Unwatched</string>
     <string name="action_info_short">Info</string>
@@ -279,6 +281,48 @@
     <plurals name="marked_unwatched_count">
         <item quantity="one">Marked 1 video as unwatched</item>
         <item quantity="other">Marked %d videos as unwatched</item>
+    </plurals>
+
+    <!-- Copy / move -->
+    <plurals name="copy_to_title">
+        <item quantity="one">Copy 1 video to</item>
+        <item quantity="other">Copy %d videos to</item>
+    </plurals>
+    <plurals name="move_to_title">
+        <item quantity="one">Move 1 video to</item>
+        <item quantity="other">Move %d videos to</item>
+    </plurals>
+    <string name="transfer_other_location">Other location…</string>
+    <string name="transfer_other_location_hint">Choose any folder with the file manager</string>
+    <plurals name="move_kept_originals">
+        <item quantity="one">Copied 1 video to %2$s. The original was kept</item>
+        <item quantity="other">Copied %1$d videos to %2$s. The originals were kept</item>
+    </plurals>
+    <string name="transfer_new_folder">New folder</string>
+    <string name="transfer_no_folders">No other folder can take these videos. Make a new folder.</string>
+    <string name="transfer_copying">Copying %1$d of %2$d</string>
+    <string name="transfer_moving">Moving %1$d of %2$d</string>
+    <string name="new_folder_title">New folder</string>
+    <string name="new_folder_label">Folder name</string>
+    <string name="new_folder_hint">Made inside %s</string>
+    <string name="new_folder_create">Create</string>
+    <string name="new_folder_error_invalid">A folder name cannot contain / \ : * ? " &lt; &gt; |</string>
+    <string name="new_folder_error_too_long">That name is too long</string>
+    <plurals name="copied_count">
+        <item quantity="one">Copied 1 video to %2$s</item>
+        <item quantity="other">Copied %1$d videos to %2$s</item>
+    </plurals>
+    <plurals name="moved_count">
+        <item quantity="one">Moved 1 video to %2$s</item>
+        <item quantity="other">Moved %1$d videos to %2$s</item>
+    </plurals>
+    <string name="transfer_partial">%1$d done, %2$d could not be copied or moved</string>
+    <string name="copy_no_space">Not enough free space to copy</string>
+    <string name="move_failed">Could not move the videos</string>
+    <string name="copy_failed">Could not copy the videos</string>
+    <plurals name="transfer_cancelled">
+        <item quantity="one">Cancelled. 1 video was already done</item>
+        <item quantity="other">Cancelled. %d videos were already done</item>
     </plurals>
 
     <!-- Partial / corrupted file -->
