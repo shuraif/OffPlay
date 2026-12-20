@@ -34,6 +34,7 @@ import com.ei.ownplayer.domain.model.FolderSortField
 import com.ei.ownplayer.feature.library.components.FolderGridCell
 import com.ei.ownplayer.feature.library.components.FolderRow
 import com.ei.ownplayer.feature.library.components.SortSheet
+import com.ei.ownplayer.feature.library.components.ViewModeTransition
 import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
@@ -91,16 +92,18 @@ fun FoldersScreen(
             if (!state.isLoading && state.folders.isEmpty()) {
                 EmptyState(stringResource(R.string.empty_folders))
             } else {
-                if (isGrid) {
-                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 140.dp), modifier = Modifier.fillMaxSize()) {
-                        gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                            FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                ViewModeTransition(state.viewMode, Modifier.fillMaxSize()) { mode ->
+                    if (mode == LibraryViewMode.GRID) {
+                        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 140.dp), modifier = Modifier.fillMaxSize()) {
+                            gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
+                                FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                            }
                         }
-                    }
-                } else {
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                            FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                    } else {
+                        LazyColumn(Modifier.fillMaxSize()) {
+                            items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
+                                FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                            }
                         }
                     }
                 }

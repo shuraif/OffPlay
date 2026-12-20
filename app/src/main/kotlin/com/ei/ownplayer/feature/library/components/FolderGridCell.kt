@@ -39,7 +39,12 @@ fun FolderGridCell(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            FolderIcon(kind = kind, description = stringResource(kind.description()), size = 72.dp)
+            FolderIcon(
+                kind = kind,
+                description = stringResource(kind.description()),
+                size = 72.dp,
+                modifier = Modifier.sharedInViewSwitch("folder-icon-${folder.id}"),
+            )
             Text(
                 text = folder.name,
                 style = MaterialTheme.typography.bodyMedium,
@@ -47,7 +52,7 @@ fun FolderGridCell(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 8.dp).sharedInViewSwitch("folder-name-${folder.id}"),
             )
             Text(
                 text = pluralStringResource(R.plurals.video_count, folder.videoCount, folder.videoCount),
