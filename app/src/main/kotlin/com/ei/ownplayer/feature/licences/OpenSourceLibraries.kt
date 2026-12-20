@@ -9,6 +9,8 @@ const val SOURCE_URL = "https://github.com/shuraif/OffPlay"
 enum class LicenceKind(val displayName: String, val url: String) {
     APACHE_2("Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
     GPL_3("GNU General Public License v3.0", "https://www.gnu.org/licenses/gpl-3.0.html"),
+    /** Google's Play libraries are closed source, under the Android SDK terms. */
+    PROPRIETARY("Proprietary (Android SDK Terms of Service)", "https://developer.android.com/studio/terms"),
 }
 
 /**
@@ -40,6 +42,7 @@ val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
         url = "https://github.com/anilbeesetti/nextlib",
         forcesGpl = true,
     ),
+    OpenSourceLibrary("Google Play In-App Review", "Asks Google Play to show its rating dialog (Play installs only); closed source", LicenceKind.PROPRIETARY, "https://developer.android.com/guide/playcore/in-app-review"),
     OpenSourceLibrary("AndroidX Media3", "ExoPlayer playback engine and media session", LicenceKind.APACHE_2, "https://github.com/androidx/media"),
     OpenSourceLibrary("Jetpack Compose and Material 3", "User interface, icons and navigation", LicenceKind.APACHE_2, "https://developer.android.com/jetpack/compose"),
     OpenSourceLibrary("AndroidX libraries", "Core, Lifecycle, Navigation, Activity, Room and DataStore", LicenceKind.APACHE_2, "https://developer.android.com/jetpack/androidx"),

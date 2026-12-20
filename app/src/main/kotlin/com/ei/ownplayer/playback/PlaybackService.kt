@@ -70,7 +70,9 @@ class PlaybackService : MediaSessionService() {
         val prefs = runBlocking { settings.settings.first() }
         decoderMode = prefs.decoderMode
         val player = PlayerFactory.build(this, decoderMode, prefs.preferredAudioLang).also(::attachDebugLogger)
-        ticker = ProgressTicker(progressRepository, serviceScope, writeScope).also { it.attach(player) }
+        ticker = ProgressTicker(progressRepository, serviceScope, writeScope) {
+            writeScope.launch { settings.addCompletedPlayback() }
+        }.also { it.attach(player) }
         player.addListener(stopWhenEmpty)
         player.addListener(resetBoost)
         boost.attach(player)

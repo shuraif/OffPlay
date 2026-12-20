@@ -35,4 +35,6 @@ internal object SettingsKeys {
     val gestureTutorialSeen = booleanPreferencesKey("gestureTutorialSeen")
     val themeChoice = stringPreferencesKey("themeChoice")
     val accentChoice = stringPreferencesKey("accentChoice")
+    val completedPlaybacks = intPreferencesKey("completedPlaybacks")
+    val reviewPromptsHandled = intPreferencesKey("reviewPromptsHandled")
 }

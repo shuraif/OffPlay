@@ -8,10 +8,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.ei.ownplayer.core.common.findActivity
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.ei.ownplayer.data.review.ReviewPrompter
 import com.ei.ownplayer.domain.model.ExternalLaunch
 import com.ei.ownplayer.feature.library.folders.FoldersRoute as FoldersScreenRoute
 import com.ei.ownplayer.feature.library.search.SearchRoute as SearchScreenRoute
@@ -40,8 +45,10 @@ fun AppNavHost(
     onExternalHandled: () -> Unit,
     onExitExternal: () -> Unit,
     modifier: Modifier = Modifier,
+    reviewPrompter: ReviewPrompter? = null,
 ) {
     val navController = rememberNavController()
+    ReviewPromptEffect(navController, reviewPrompter)
 
     androidx.compose.runtime.LaunchedEffect(externalRequest?.token) {
         val request = externalRequest ?: return@LaunchedEffect
@@ -125,5 +132,25 @@ fun AppNavHost(
                 )
             }
         }
+    }
+}
+
+/**
+ * Asks for a Play rating when a milestone is due, but only while a library screen is showing: never over a video,
+ * and never in the middle of Settings. Re-checked on every screen change and when a new video is counted.
+ */
+@Composable
+private fun ReviewPromptEffect(navController: androidx.navigation.NavController, prompter: ReviewPrompter?) {
+    prompter ?: return
+    val activity = androidx.compose.ui.platform.LocalContext.current.findActivity() ?: return
+    val entry by navController.currentBackStackEntryAsState()
+    val onLibrary = entry?.destination?.let {
+        it.hasRoute(FoldersRoute::class) || it.hasRoute(FolderVideosRoute::class)
+    } == true
+    androidx.compose.runtime.LaunchedEffect(onLibrary) {
+        if (!onLibrary) return@LaunchedEffect
+        // A short pause so the dialog never lands on top of the screen's own entrance animation.
+        kotlinx.coroutines.delay(1_500)
+        prompter.promptIfDue(activity)
     }
 }

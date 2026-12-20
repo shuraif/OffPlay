@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import com.ei.ownplayer.data.review.ReviewPrompter
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.domain.model.ExternalIntentParser
 import com.ei.ownplayer.feature.permission.PermissionGate
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.map
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var reviewPrompter: ReviewPrompter
 
     private var externalRequest by mutableStateOf<ExternalPlayRequest?>(null)
 
@@ -91,6 +93,7 @@ class MainActivity : ComponentActivity() {
             externalRequest = externalRequest,
             onExternalHandled = { externalRequest = null },
             onExitExternal = { finish() },
+            reviewPrompter = reviewPrompter,
         )
     }
 
