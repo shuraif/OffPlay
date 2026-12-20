@@ -39,6 +39,8 @@ import com.ei.ownplayer.core.common.SizeFormat
 import com.ei.ownplayer.domain.model.FolderKind
 import com.ei.ownplayer.domain.model.FolderKindPolicy
 import com.ei.ownplayer.domain.model.VideoFolder
+import com.ei.ownplayer.navigation.folderNameKey
+import com.ei.ownplayer.navigation.sharedAcrossScreens
 import com.ei.ownplayer.ui.theme.Accent
 import com.ei.ownplayer.ui.theme.Black
 import com.ei.ownplayer.ui.theme.OnBlack
@@ -64,7 +66,7 @@ fun FolderRow(
                 color = OnBlack,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.sharedInViewSwitch("folder-name-${folder.id}"),
+                modifier = Modifier.sharedInViewSwitch("folder-name-${folder.id}").sharedAcrossScreens(folderNameKey(folder.id)),
             )
             if (folder.path.isNotBlank()) {
                 Text(

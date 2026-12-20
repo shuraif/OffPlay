@@ -41,6 +41,8 @@ class FolderVideosViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<FolderVideosRoute>()
     val folderName: String = route.folderName
+    /** The folder being shown; its name is shared with the folders screen when this screen opens. */
+    val folderId: Long = route.folderId
 
     private val refreshing = MutableStateFlow(false)
 
