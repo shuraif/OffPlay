@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,7 +97,7 @@ fun FoldersScreen(
             } else {
                 ViewModeTransition(state.viewMode, Modifier.fillMaxSize()) { mode ->
                     if (mode == LibraryViewMode.GRID) {
-                        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 140.dp), modifier = Modifier.fillMaxSize()) {
+                        LazyVerticalGrid(columns = FolderGridColumns, modifier = Modifier.fillMaxSize()) {
                             gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
                                 FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) }, modifier = Modifier.animateItem())
                             }
@@ -129,3 +130,21 @@ fun FoldersScreen(
         )
     }
 }
+
+/**
+ * Three columns on a phone in portrait, whatever its width: an adaptive 140 dp minimum gave two on phones narrower than
+ * 420 dp (most of them) and three only on wide ones. Wider windows (landscape, tablets, an unfolded foldable) still get
+ * more columns, each at least [FOLDER_CELL_MIN] wide, so cells never get cramped there.
+ */
+private val FolderGridColumns = object : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val minCell = FOLDER_CELL_MIN.roundToPx()
+        val count = maxOf(PHONE_COLUMNS, (availableSize + spacing) / (minCell + spacing))
+        val cell = (availableSize - spacing * (count - 1)) / count
+        val extra = (availableSize - spacing * (count - 1)) % count
+        return List(count) { i -> cell + if (i < extra) 1 else 0 }
+    }
+}
+
+private const val PHONE_COLUMNS = 3
+private val FOLDER_CELL_MIN = 140.dp
