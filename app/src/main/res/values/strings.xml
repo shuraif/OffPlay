@@ -17,6 +17,13 @@
     <string name="action_view_grid">Switch to grid view</string>
     <string name="badge_new">NEW</string>
     <string name="cd_folder">Folder</string>
+    <string name="cd_folder_camera">Camera folder</string>
+    <string name="cd_folder_screen_recordings">Screen recordings folder</string>
+    <string name="cd_folder_downloads">Downloads folder</string>
+    <string name="cd_folder_whatsapp">WhatsApp folder</string>
+    <string name="cd_folder_telegram">Telegram folder</string>
+    <string name="cd_folder_messaging">Messaging app folder</string>
+    <string name="cd_folder_movies">Movies folder</string>
     <string name="cd_video_library">Video library</string>
     <string name="cd_sort_ascending">Ascending</string>
     <string name="cd_sort_descending">Descending</string>
