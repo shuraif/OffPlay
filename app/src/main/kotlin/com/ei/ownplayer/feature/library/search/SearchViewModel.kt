@@ -31,8 +31,11 @@ class SearchViewModel @Inject constructor(
 
     private val query = savedStateHandle.getStateFlow(KEY_QUERY, "")
 
+    /** The whole library, shared with [state] so Copy / Move can list every folder. */
+    private val library = observeLibrary().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<SearchUiState> =
-        combine(observeLibrary(), settings.settings, query) { all, prefs, q ->
+        combine(library, settings.settings, query) { all, prefs, q ->
             val results = searchVideos(all, q)
             val now = clock.nowSec()
             SearchUiState(
@@ -42,8 +45,14 @@ class SearchViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
-    /** Multi-select: share, delete, mark watched/unwatched, view info, rename (§5.1.4). */
-    val actions = VideoActionsController(viewModelScope, fileActions, progress) { state.value.results }
+    /** Multi-select: share, delete, mark watched/unwatched, view info, rename, copy, move (§5.1.4). */
+    val actions = VideoActionsController(
+        scope = viewModelScope,
+        files = fileActions,
+        progress = progress,
+        visibleVideos = { state.value.results },
+        allVideos = { library.value },
+    )
 
     fun onAction(action: SearchAction) {
         when (action) {

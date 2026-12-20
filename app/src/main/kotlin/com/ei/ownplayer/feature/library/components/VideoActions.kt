@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ei.ownplayer.R
+import com.ei.ownplayer.domain.model.TransferKind
 
 /**
  * Renders the selection side effects: system delete and rename consent dialogs, the share sheet, info and rename
@@ -32,6 +33,22 @@ fun VideoActionsHost(
     }
     val deleteConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         onAction(VideoActionsAction.DeleteResult(result.resultCode == Activity.RESULT_OK))
+    }
+    val transferConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        onAction(VideoActionsAction.TransferConsentResult(result.resultCode == Activity.RESULT_OK))
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        onAction(VideoActionsAction.FolderPicked(tree))
+    }
+    LaunchedEffect(state.pickingFolder) { if (state.pickingFolder) folderPicker.launch(null) }
+    val moveDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        onAction(VideoActionsAction.MoveDeleteResult(result.resultCode == Activity.RESULT_OK))
+    }
+    LaunchedEffect(state.pendingMoveDelete) {
+        state.pendingMoveDelete?.let { moveDelete.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+    }
+    LaunchedEffect(state.pendingTransferConsent) {
+        state.pendingTransferConsent?.let { transferConsent.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
     }
     LaunchedEffect(state.pendingRenameConsent) {
         state.pendingRenameConsent?.let { renameConsent.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
@@ -56,11 +73,31 @@ fun VideoActionsHost(
                     val plural = if (effect.watched) R.plurals.marked_watched_count else R.plurals.marked_unwatched_count
                     snackbar.showSnackbar(resources.getQuantityString(plural, effect.count, effect.count))
                 }
+                is VideoActionsEffect.Transferred -> snackbar.showSnackbar(transferredText(resources, effect))
+                is VideoActionsEffect.MoveKeptOriginals ->
+                    snackbar.showSnackbar(resources.getQuantityString(R.plurals.move_kept_originals, effect.count, effect.count, effect.folderName))
+                is VideoActionsEffect.TransferNoSpace -> snackbar.showSnackbar(resources.getString(R.string.copy_no_space))
+                is VideoActionsEffect.TransferFailed -> snackbar.showSnackbar(
+                    resources.getString(if (effect.kind == TransferKind.COPY) R.string.copy_failed else R.string.move_failed),
+                )
+                is VideoActionsEffect.TransferCancelled ->
+                    snackbar.showSnackbar(resources.getQuantityString(R.plurals.transfer_cancelled, effect.done, effect.done))
                 is VideoActionsEffect.Share -> context.startActivity(Intent.createChooser(shareIntent(effect.uris), shareTitle))
             }
         }
     }
 
+    state.chooseDestinationFor?.let { kind ->
+        DestinationPanel(
+            kind = kind,
+            count = state.selection.count,
+            folders = state.destinations,
+            onChoose = { onAction(VideoActionsAction.ChooseDestination(it)) },
+            onOtherLocation = { onAction(VideoActionsAction.PickOtherLocation) },
+            onDismiss = { onAction(VideoActionsAction.DismissDialog) },
+        )
+    }
+    state.transfer?.let { TransferProgressDialog(it, onCancel = { onAction(VideoActionsAction.CancelTransfer) }) }
     if (state.infoFor != null) FileInfoDialog(state.info, onDismiss = { onAction(VideoActionsAction.DismissDialog) })
     state.renameFor?.let { video ->
         val error = when (state.renameError) {
@@ -75,6 +112,13 @@ fun VideoActionsHost(
             onDismiss = { onAction(VideoActionsAction.DismissDialog) },
         )
     }
+}
+
+/** "Moved 3 videos to Trips", or "2 done, 1 could not be moved" when some failed. */
+private fun transferredText(resources: android.content.res.Resources, effect: VideoActionsEffect.Transferred): String {
+    if (effect.failed > 0) return resources.getString(R.string.transfer_partial, effect.done, effect.failed)
+    val plural = if (effect.kind == TransferKind.COPY) R.plurals.copied_count else R.plurals.moved_count
+    return resources.getQuantityString(plural, effect.done, effect.done, effect.folderName)
 }
 
 /** `ACTION_SEND` for one video, `ACTION_SEND_MULTIPLE` for several; read access is granted to the receiving app only. */

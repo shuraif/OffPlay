@@ -47,8 +47,11 @@ class FolderVideosViewModel @Inject constructor(
     /** Kept in the saved state so a typed filter survives rotation and process death. */
     private val query = savedStateHandle.getStateFlow(KEY_QUERY, "")
 
+    /** The whole library, shared with [state] so Copy / Move can list every folder, not just this one. */
+    private val library = observeLibrary().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<FolderVideosUiState> =
-        combine(observeLibrary(), settings.settings, refreshing, query) { all, prefs, isRefreshing, q ->
+        combine(library, settings.settings, refreshing, query) { all, prefs, isRefreshing, q ->
             // The folder's own sort order stays; the filter only hides what does not match.
             val videos = searchVideos.filter(getVideos(all, route.folderId, prefs.videoSort), q)
             val now = clock.nowSec()
@@ -63,8 +66,14 @@ class FolderVideosViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderVideosUiState())
 
-    /** Multi-select: share, delete, mark watched/unwatched, view info, rename (§5.1.4). */
-    val actions = VideoActionsController(viewModelScope, fileActions, progress) { state.value.videos }
+    /** Multi-select: share, delete, mark watched/unwatched, view info, rename, copy, move (§5.1.4). */
+    val actions = VideoActionsController(
+        scope = viewModelScope,
+        files = fileActions,
+        progress = progress,
+        visibleVideos = { state.value.videos },
+        allVideos = { library.value },
+    )
 
     fun onAction(action: FolderVideosAction) {
         when (action) {

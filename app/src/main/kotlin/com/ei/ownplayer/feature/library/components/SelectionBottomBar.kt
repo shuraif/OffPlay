@@ -9,7 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.ui.unit.Dp
+import com.ei.ownplayer.domain.model.TransferKind
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
@@ -39,7 +46,7 @@ import com.ei.ownplayer.ui.theme.OnBlackMuted
 import com.ei.ownplayer.ui.theme.Surface1
 
 /**
- * Actions on the selected videos, pinned to the bottom so a thumb reaches them (§5.1.4): Share, Delete, a watched
+ * Actions on the selected videos, pinned to the bottom so a thumb reaches them (§5.1.4): Share, Copy, Move, Delete, a watched
  * toggle, and View info / Rename, which are about one file and so are dimmed while several are selected.
  *
  * The watched button offers the opposite of what every selected video already is: "Mark as unwatched" only when
@@ -55,27 +62,36 @@ fun SelectionBottomBar(
     val single = count == 1
     Column(modifier.fillMaxWidth().background(Surface1)) {
         HorizontalDivider(color = Divider, thickness = 1.dp)
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            BarAction(Icons.Filled.Share, R.string.action_share, onClick = { onAction(VideoActionsAction.Share) })
+        // Seven actions share the width on a wide screen; on a narrow one each keeps 64 dp and the row scrolls.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val itemWidth = maxOf(64.dp, (maxWidth - 8.dp) / ACTION_COUNT)
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 4.dp),
+            ) {
+            BarAction(Icons.Filled.Share, R.string.action_share, itemWidth, onClick = { onAction(VideoActionsAction.Share) })
+            BarAction(Icons.Filled.ContentCopy, R.string.action_copy, itemWidth, onClick = { onAction(VideoActionsAction.StartTransfer(TransferKind.COPY)) })
+            BarAction(Icons.AutoMirrored.Filled.DriveFileMove, R.string.action_move, itemWidth, onClick = { onAction(VideoActionsAction.StartTransfer(TransferKind.MOVE)) })
             BarAction(
                 icon = if (allWatched) Icons.Filled.RemoveDone else Icons.Filled.DoneAll,
                 label = if (allWatched) R.string.action_unwatched_short else R.string.action_watched_short,
+                width = itemWidth,
                 onClick = { onAction(VideoActionsAction.MarkWatched(!allWatched)) },
             )
-            BarAction(Icons.Filled.Info, R.string.action_info_short, enabled = single, onClick = { onAction(VideoActionsAction.ShowInfo) })
-            BarAction(Icons.Filled.DriveFileRenameOutline, R.string.action_rename, enabled = single, onClick = { onAction(VideoActionsAction.StartRename) })
-            BarAction(Icons.Filled.Delete, R.string.action_delete, tint = ErrorRed, onClick = { onAction(VideoActionsAction.Delete) })
+            BarAction(Icons.Filled.Info, R.string.action_info_short, itemWidth, enabled = single, onClick = { onAction(VideoActionsAction.ShowInfo) })
+            BarAction(Icons.Filled.DriveFileRenameOutline, R.string.action_rename, itemWidth, enabled = single, onClick = { onAction(VideoActionsAction.StartRename) })
+            BarAction(Icons.Filled.Delete, R.string.action_delete, itemWidth, tint = ErrorRed, onClick = { onAction(VideoActionsAction.Delete) })
+            }
         }
     }
 }
 
+private const val ACTION_COUNT = 7
+
 @Composable
-private fun RowScope.BarAction(
+private fun BarAction(
     icon: ImageVector,
     label: Int,
+    width: Dp,
     onClick: () -> Unit,
     enabled: Boolean = true,
     tint: Color = OnBlack,
@@ -84,7 +100,7 @@ private fun RowScope.BarAction(
     val text = stringResource(label)
     Column(
         Modifier
-            .weight(1f)
+            .width(width)
             .heightIn(min = 56.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 2.dp),
