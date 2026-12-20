@@ -48,7 +48,7 @@ fun VideoRow(
             video = video,
             isNew = isNew,
             selected = selected,
-            modifier = Modifier.width(140.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.sharedInViewSwitch("video-thumb-${video.id}").width(140.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -58,6 +58,7 @@ fun VideoRow(
                 color = OnBlack,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.sharedInViewSwitch("video-name-${video.id}"),
             )
             Text(
                 text = stringResource(

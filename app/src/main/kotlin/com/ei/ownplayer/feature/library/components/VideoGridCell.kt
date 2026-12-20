@@ -43,7 +43,7 @@ fun VideoGridCell(
             video = video,
             isNew = isNew,
             selected = selected,
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.sharedInViewSwitch("video-thumb-${video.id}").fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)),
         )
         Text(
             text = video.name,
@@ -51,7 +51,7 @@ fun VideoGridCell(
             color = OnBlack,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 6.dp).sharedInViewSwitch("video-name-${video.id}"),
         )
         Text(
             text = stringResource(

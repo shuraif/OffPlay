@@ -55,7 +55,7 @@ fun FolderRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val kind = remember(folder.path, folder.name) { FolderKindPolicy.of(folder.path, folder.name) }
-        FolderIcon(kind = kind, description = stringResource(kind.description()))
+        FolderIcon(kind = kind, description = stringResource(kind.description()), modifier = Modifier.sharedInViewSwitch("folder-icon-${folder.id}"))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -64,6 +64,7 @@ fun FolderRow(
                 color = OnBlack,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.sharedInViewSwitch("folder-name-${folder.id}"),
             )
             if (folder.path.isNotBlank()) {
                 Text(
@@ -99,9 +100,9 @@ private val FOLDER_ICON_SIZE = 48.dp
  * colour. The plain "other" folder has no glyph and stays a bare folder.
  */
 @Composable
-internal fun FolderIcon(kind: FolderKind, description: String, size: Dp = FOLDER_ICON_SIZE) {
+internal fun FolderIcon(kind: FolderKind, description: String, modifier: Modifier = Modifier, size: Dp = FOLDER_ICON_SIZE) {
     val glyph = kind.glyph()
-    Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Icon(imageVector = Icons.Filled.Folder, contentDescription = null, tint = Accent, modifier = Modifier.size(size))
         if (glyph != null) {
             // The glyph keeps its proportion to the folder, whatever size the folder is drawn at.
