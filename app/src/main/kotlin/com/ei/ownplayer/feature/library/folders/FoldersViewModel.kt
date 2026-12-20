@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.ei.ownplayer.core.common.Clock
+import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.domain.usecase.GetFoldersUseCase
 import com.ei.ownplayer.domain.usecase.ObserveLibraryUseCase
@@ -35,6 +36,7 @@ class FoldersViewModel @Inject constructor(
                 isRefreshing = isRefreshing,
                 folders = getFolders(videos, clock.nowSec(), prefs.newBadgeDays, prefs.folderSort),
                 sort = prefs.folderSort,
+                viewMode = prefs.folderViewMode,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
 
@@ -49,6 +51,10 @@ class FoldersViewModel @Inject constructor(
                 }
             }
             is FoldersAction.SortChanged -> viewModelScope.launch { settings.setFolderSort(action.sort) }
+            FoldersAction.ToggleViewMode -> viewModelScope.launch {
+                val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
+                settings.setFolderViewMode(next)
+            }
         }
     }
 }

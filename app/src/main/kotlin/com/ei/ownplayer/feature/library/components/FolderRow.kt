@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ei.ownplayer.R
 import com.ei.ownplayer.core.common.SizeFormat
@@ -92,23 +93,23 @@ fun FolderRow(
 
 /** Every folder icon is this big, so the rows stay aligned; 40 dp leaves the glyph inside the folder room to breathe. */
 private val FOLDER_ICON_SIZE = 48.dp
-private val FOLDER_GLYPH_SIZE = 26.dp
 
 /**
  * Every kind of folder is drawn as the accent-coloured folder shape with its glyph cut into the body, in the page
  * colour. The plain "other" folder has no glyph and stays a bare folder.
  */
 @Composable
-private fun FolderIcon(kind: FolderKind, description: String) {
+internal fun FolderIcon(kind: FolderKind, description: String, size: Dp = FOLDER_ICON_SIZE) {
     val glyph = kind.glyph()
-    Box(Modifier.size(FOLDER_ICON_SIZE).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Icon(imageVector = Icons.Filled.Folder, contentDescription = null, tint = Accent, modifier = Modifier.size(FOLDER_ICON_SIZE))
+    Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Icon(imageVector = Icons.Filled.Folder, contentDescription = null, tint = Accent, modifier = Modifier.size(size))
         if (glyph != null) {
+            // The glyph keeps its proportion to the folder, whatever size the folder is drawn at.
             Icon(
                 imageVector = glyph,
                 contentDescription = null,
                 tint = Black,
-                modifier = Modifier.size(FOLDER_GLYPH_SIZE).offset(y = 3.dp),
+                modifier = Modifier.size(size * (26f / 48f)).offset(y = size * (3f / 48f)),
             )
         }
     }
@@ -127,7 +128,7 @@ private fun FolderKind.glyph(): ImageVector? = when (this) {
 }
 
 /** What TalkBack says for the icon, so the picture is never the only way to tell the kind. */
-private fun FolderKind.description(): Int = when (this) {
+internal fun FolderKind.description(): Int = when (this) {
     FolderKind.CAMERA -> R.string.cd_folder_camera
     FolderKind.SCREEN_RECORDING -> R.string.cd_folder_screen_recordings
     FolderKind.DOWNLOADS -> R.string.cd_folder_downloads

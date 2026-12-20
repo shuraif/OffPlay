@@ -39,6 +39,18 @@ class SettingsMappingTest {
         assertEquals(0, s.reviewPromptsHandled)
     }
 
+    @Test fun `folder and video view modes are stored apart`() {
+        val prefs = mutablePreferencesOf(
+            stringPreferencesKey("folderViewMode") to "GRID",
+            stringPreferencesKey("libraryViewMode") to "LIST",
+        )
+        val s = prefs.toSettings()
+        assertEquals(LibraryViewMode.GRID, s.folderViewMode)
+        assertEquals(LibraryViewMode.LIST, s.libraryViewMode)
+        assertEquals(LibraryViewMode.LIST, mutablePreferencesOf().toSettings().folderViewMode)
+        assertEquals(LibraryViewMode.LIST, mutablePreferencesOf(stringPreferencesKey("folderViewMode") to "HOLOGRAM").toSettings().folderViewMode)
+    }
+
     @Test fun `unknown enum values fall back to defaults`() {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("libraryViewMode") to "HOLOGRAM",

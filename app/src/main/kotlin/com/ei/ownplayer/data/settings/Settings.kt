@@ -41,6 +41,8 @@ data class Settings(
     val lastBrightness: Float = -1f,
     val keepBoost: Boolean = false,
     val libraryViewMode: LibraryViewMode = LibraryViewMode.LIST,
+    /** Not in the §5.5 key list; list or grid for the folders screen, kept apart from the videos' [libraryViewMode]. */
+    val folderViewMode: LibraryViewMode = LibraryViewMode.LIST,
     val folderSort: FolderSort = FolderSort(),
     val videoSort: VideoSort = VideoSort(),
     val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,

@@ -17,6 +17,7 @@ internal object SettingsKeys {
     val lastBrightness = floatPreferencesKey("lastBrightness")
     val keepBoost = booleanPreferencesKey("keepBoost")
     val libraryViewMode = stringPreferencesKey("libraryViewMode")
+    val folderViewMode = stringPreferencesKey("folderViewMode")
     val folderSort = stringPreferencesKey("folderSort")
     val videoSort = stringPreferencesKey("videoSort")
     val newBadgeDays = intPreferencesKey("newBadgeDays")

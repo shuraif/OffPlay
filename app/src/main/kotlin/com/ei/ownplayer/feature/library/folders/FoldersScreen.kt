@@ -3,9 +3,14 @@ package com.ei.ownplayer.feature.library.folders
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,11 +24,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ei.ownplayer.R
+import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.domain.model.FolderSort
 import com.ei.ownplayer.domain.model.FolderSortField
+import com.ei.ownplayer.feature.library.components.FolderGridCell
 import com.ei.ownplayer.feature.library.components.FolderRow
 import com.ei.ownplayer.feature.library.components.SortSheet
 import com.ei.ownplayer.feature.library.components.labelRes
@@ -52,12 +60,19 @@ fun FoldersScreen(
     onOpenSettings: () -> Unit,
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
+    val isGrid = state.viewMode == LibraryViewMode.GRID
 
     BlackScaffold(
         topBar = {
             BlackTopBar(title = stringResource(R.string.app_name), actions = {
                 IconButton(onClick = onOpenSearch) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                }
+                IconButton(onClick = { onAction(FoldersAction.ToggleViewMode) }) {
+                    Icon(
+                        imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
+                        contentDescription = stringResource(if (isGrid) R.string.action_view_list else R.string.action_view_grid),
+                    )
                 }
                 IconButton(onClick = { showSort = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
@@ -76,9 +91,17 @@ fun FoldersScreen(
             if (!state.isLoading && state.folders.isEmpty()) {
                 EmptyState(stringResource(R.string.empty_folders))
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                        FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                if (isGrid) {
+                    LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 140.dp), modifier = Modifier.fillMaxSize()) {
+                        gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
+                            FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                        }
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
+                            FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) })
+                        }
                     }
                 }
             }
