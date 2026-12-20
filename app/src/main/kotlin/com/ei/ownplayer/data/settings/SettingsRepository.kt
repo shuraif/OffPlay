@@ -20,6 +20,7 @@ class SettingsRepository @Inject constructor(
     val settings: Flow<Settings> = dataStore.data.map { it.toSettings() }.distinctUntilChanged()
 
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = edit { it[SettingsKeys.libraryViewMode] = mode.name }
+    suspend fun setFolderViewMode(mode: LibraryViewMode) = edit { it[SettingsKeys.folderViewMode] = mode.name }
     suspend fun setFolderSort(sort: FolderSort) = edit { it[SettingsKeys.folderSort] = sort.encode() }
     suspend fun setVideoSort(sort: VideoSort) = edit { it[SettingsKeys.videoSort] = sort.encode() }
 
@@ -92,6 +93,7 @@ internal fun Preferences.toSettings(): Settings {
         lastBrightness = this[SettingsKeys.lastBrightness] ?: d.lastBrightness,
         keepBoost = this[SettingsKeys.keepBoost] ?: d.keepBoost,
         libraryViewMode = enum(SettingsKeys.libraryViewMode, d.libraryViewMode),
+        folderViewMode = enum(SettingsKeys.folderViewMode, d.folderViewMode),
         folderSort = FolderSort.decode(this[SettingsKeys.folderSort]),
         videoSort = VideoSort.decode(this[SettingsKeys.videoSort]),
         newBadgeDays = (this[SettingsKeys.newBadgeDays] ?: d.newBadgeDays)
