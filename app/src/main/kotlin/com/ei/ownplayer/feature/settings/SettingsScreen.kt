@@ -53,6 +53,7 @@ import com.ei.ownplayer.data.settings.TimeDisplay
 import com.ei.ownplayer.data.settings.UnlockMode
 import com.ei.ownplayer.domain.model.NewVideoPolicy
 import com.ei.ownplayer.feature.player.sheets.labelRes
+import com.ei.ownplayer.feature.player.sheets.pickerLabelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
 import com.ei.ownplayer.ui.components.SettingsChoiceDialog
@@ -225,7 +226,7 @@ private fun Pickers(picker: Picker?, state: SettingsUiState, onAction: (Settings
         Picker.DECODER -> SettingsChoiceDialog(
             title = stringResource(R.string.settings_decoder),
             options = DecoderMode.entries.map {
-                Triple(it, stringResource(it.labelRes()), stringResource(if (it == DecoderMode.HARDWARE_FIRST) R.string.decoder_hardware_desc else R.string.decoder_software_desc))
+                Triple(it, stringResource(it.pickerLabelRes()), stringResource(if (it == DecoderMode.HARDWARE_FIRST) R.string.decoder_hardware_desc else R.string.decoder_software_desc))
             },
             selected = state.decoderMode,
             onSelect = pick { SettingsAction.SetDecoder(it) },
