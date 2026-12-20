@@ -53,7 +53,7 @@ fun DecoderSheet(
                         colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = Divider),
                     )
                     Column(Modifier.padding(start = 12.dp)) {
-                        Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyMedium, color = OnBlack)
+                        Text(stringResource(mode.pickerLabelRes()), style = MaterialTheme.typography.bodyMedium, color = OnBlack)
                         Text(stringResource(mode.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = OnBlackMuted)
                     }
                 }
@@ -62,6 +62,13 @@ fun DecoderSheet(
     }
 }
 
+/** The name shown while choosing: the same as [labelRes], with Hardware marked as the recommended choice. */
+fun DecoderMode.pickerLabelRes(): Int = when (this) {
+    DecoderMode.HARDWARE_FIRST -> R.string.decoder_hardware_recommended
+    DecoderMode.SOFTWARE_PREFERRED -> R.string.decoder_software
+}
+
+/** The plain name, for the settings summary, the player's chip and the snackbar. */
 fun DecoderMode.labelRes(): Int = when (this) {
     DecoderMode.HARDWARE_FIRST -> R.string.decoder_hardware
     DecoderMode.SOFTWARE_PREFERRED -> R.string.decoder_software

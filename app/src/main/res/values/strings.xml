@@ -83,6 +83,8 @@
     <string name="decoder_short_software">SW</string>
     <string name="player_decoder_current">Decoder: %s</string>
     <string name="decoder_hardware">Hardware</string>
+    <!-- Only in the two lists where the decoder is chosen. The plain name stays on the chip, the summary and the snackbar. -->
+    <string name="decoder_hardware_recommended">Hardware (recommended)</string>
     <string name="decoder_hardware_desc">Video is decoded only by the phone\'s hardware. Smooth and cool, but some files will not play. Sound keeps working in both modes.</string>
     <string name="decoder_software">Software</string>
     <string name="decoder_software_desc">Video is decoded only by software. Plays files the hardware cannot, but is slower and uses more battery. Heavy 4K and 8K files may stutter.</string>
