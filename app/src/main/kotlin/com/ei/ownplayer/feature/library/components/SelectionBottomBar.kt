@@ -111,3 +111,25 @@ private fun BarAction(
         Text(text, color = color, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
+
+/**
+ * Slides the selection action bar up from the bottom edge when selection starts and back down when it ends, instead of
+ * popping in. [content] gets the last [bar] that was not null, so while the bar slides out it still shows the count and
+ * labels it had, and does not flip to empty values mid-slide. Pass `null` when nothing is selected. Skipped when system
+ * animations are off.
+ */
+@Composable
+fun <T : Any> SelectionBarSlot(bar: T?, content: @Composable (T) -> Unit) {
+    val last = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<T?>(null) }
+    if (bar != null) last.value = bar
+    androidx.compose.animation.AnimatedVisibility(
+        visible = bar != null,
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)),
+        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(180)) { it } +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+    ) { last.value?.let { content(it) } }
+}
+
+/** What the selection bar shows; a value type so the slot can remember the last one. */
+data class SelectionBarState(val count: Int, val allWatched: Boolean)

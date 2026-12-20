@@ -2,6 +2,12 @@ package com.ei.ownplayer.feature.library.components
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,14 +88,21 @@ fun VideoThumbnailFrame(
             )
         }
 
-        // While selecting: a black veil plus a check (selected) or an empty ring (not selected).
+        // While selecting: a black veil plus a check (selected) or an empty ring (not selected). The veil fades and the
+        // check pops with a small overshoot, so a tap is felt. Both are skipped when system animations are off.
         if (selected != null) {
-            if (selected) Box(Modifier.fillMaxSize().background(Black.copy(alpha = 0.45f)))
+            val veil by animateFloatAsState(if (selected) 0.45f else 0f, tween(160), label = "selectionVeil")
+            if (veil > 0f) Box(Modifier.fillMaxSize().background(Black.copy(alpha = veil)))
+            val pop by animateFloatAsState(
+                targetValue = if (selected) 1f else 0.85f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "selectionPop",
+            )
             Icon(
                 imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                 contentDescription = stringResource(if (selected) R.string.cd_selected else R.string.cd_not_selected),
                 tint = if (selected) Accent else OnBlack,
-                modifier = Modifier.align(Alignment.Center).size(32.dp),
+                modifier = Modifier.align(Alignment.Center).size(32.dp).graphicsLayer { scaleX = pop; scaleY = pop },
             )
         }
     }

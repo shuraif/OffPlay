@@ -33,6 +33,7 @@ fun VideoCollection(
                     VideoRow(
                         video, isNew = video.id in newIds, onClick = { onVideoClick(video) },
                         onLongClick = onVideoLongClick?.let { { it(video) } }, selected = selectedIds?.let { video.id in it },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -45,6 +46,7 @@ fun VideoCollection(
                     VideoGridCell(
                         video, isNew = video.id in newIds, onClick = { onVideoClick(video) },
                         onLongClick = onVideoLongClick?.let { { it(video) } }, selected = selectedIds?.let { video.id in it },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
