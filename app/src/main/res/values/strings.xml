@@ -279,6 +279,7 @@
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
     <string name="action_copy">Copy</string>
+    <string name="cd_more_actions">More actions, scroll right</string>
     <string name="action_move">Move</string>
     <string name="action_watched_short">Watched</string>
     <string name="action_unwatched_short">Unwatched</string>

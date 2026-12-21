@@ -65,6 +65,7 @@ class FolderVideosViewModel @Inject constructor(
                 newIds = videos.filter { NewVideoPolicy.isNew(it, now, prefs.newBadgeDays) }.map { it.id }.toSet(),
                 sort = prefs.videoSort,
                 viewMode = prefs.libraryViewMode,
+                selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderVideosUiState())
 
@@ -90,6 +91,7 @@ class FolderVideosViewModel @Inject constructor(
                 }
             }
             is FolderVideosAction.QueryChanged -> savedStateHandle[KEY_QUERY] = action.query
+            FolderVideosAction.SelectionBarHintSeen -> viewModelScope.launch { settings.setSelectionBarHintSeen(true) }
             FolderVideosAction.ToggleViewMode -> viewModelScope.launch {
                 val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
                 settings.setLibraryViewMode(next)

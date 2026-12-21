@@ -68,6 +68,8 @@ data class Settings(
     val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     /** Not in the §5.5 key list: true once the first-video gesture tutorial has been shown and dismissed. */
     val gestureTutorialSeen: Boolean = false,
+    /** Not in the §5.5 key list: true once the user has scrolled the selection action bar, so its scroll hint stops. */
+    val selectionBarHintSeen: Boolean = false,
     /** Not in the §5.5 key list; added with colour themes. */
     val themeChoice: ThemeChoice = ThemeChoice.MIDNIGHT,
     /** Not in the §5.5 key list; added with colour themes. */
