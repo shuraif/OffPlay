@@ -35,6 +35,7 @@ internal object SettingsKeys {
     val aspectButton = stringPreferencesKey("aspectButton")
     val timeDisplay = stringPreferencesKey("timeDisplay")
     val gestureTutorialSeen = booleanPreferencesKey("gestureTutorialSeen")
+    val selectionBarHintSeen = booleanPreferencesKey("selectionBarHintSeen")
     val themeChoice = stringPreferencesKey("themeChoice")
     val accentChoice = stringPreferencesKey("accentChoice")
     val completedPlaybacks = intPreferencesKey("completedPlaybacks")

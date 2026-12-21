@@ -104,7 +104,13 @@ fun FolderVideosScreen(
                     null
                 },
             ) { bar ->
-                SelectionBottomBar(count = bar.count, allWatched = bar.allWatched, onAction = onSelection)
+                SelectionBottomBar(
+                    count = bar.count,
+                    allWatched = bar.allWatched,
+                    onAction = onSelection,
+                    hintSeen = state.selectionBarHintSeen,
+                    onHintDismissed = { onAction(FolderVideosAction.SelectionBarHintSeen) },
+                )
             }
         },
         topBar = {

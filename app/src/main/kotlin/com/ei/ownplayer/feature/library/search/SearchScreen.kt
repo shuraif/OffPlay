@@ -96,7 +96,13 @@ fun SearchScreen(
                     null
                 },
             ) { bar ->
-                SelectionBottomBar(count = bar.count, allWatched = bar.allWatched, onAction = onSelection)
+                SelectionBottomBar(
+                    count = bar.count,
+                    allWatched = bar.allWatched,
+                    onAction = onSelection,
+                    hintSeen = state.selectionBarHintSeen,
+                    onHintDismissed = { onAction(SearchAction.SelectionBarHintSeen) },
+                )
             }
         },
         topBar = {

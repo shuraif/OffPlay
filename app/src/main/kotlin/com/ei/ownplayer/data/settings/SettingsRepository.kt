@@ -51,6 +51,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setAspectButton(value: AspectButton) = edit { it[SettingsKeys.aspectButton] = value.name }
     suspend fun setTimeDisplay(value: TimeDisplay) = edit { it[SettingsKeys.timeDisplay] = value.name }
     suspend fun setGestureTutorialSeen(value: Boolean) = edit { it[SettingsKeys.gestureTutorialSeen] = value }
+    suspend fun setSelectionBarHintSeen(value: Boolean) = edit { it[SettingsKeys.selectionBarHintSeen] = value }
     suspend fun setThemeChoice(value: ThemeChoice) = edit { it[SettingsKeys.themeChoice] = value.name }
     suspend fun setAccentChoice(value: AccentChoice) = edit { it[SettingsKeys.accentChoice] = value.name }
 
@@ -113,6 +114,7 @@ internal fun Preferences.toSettings(): Settings {
         aspectButton = enum(SettingsKeys.aspectButton, d.aspectButton),
         timeDisplay = enum(SettingsKeys.timeDisplay, d.timeDisplay),
         gestureTutorialSeen = this[SettingsKeys.gestureTutorialSeen] ?: d.gestureTutorialSeen,
+        selectionBarHintSeen = this[SettingsKeys.selectionBarHintSeen] ?: d.selectionBarHintSeen,
         themeChoice = enum(SettingsKeys.themeChoice, d.themeChoice),
         accentChoice = enum(SettingsKeys.accentChoice, d.accentChoice),
         completedPlaybacks = (this[SettingsKeys.completedPlaybacks] ?: d.completedPlaybacks).coerceAtLeast(0),
