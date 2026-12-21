@@ -103,10 +103,12 @@ fun AppNavHost(
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
+            ProvideNavScope(sharedLayout, this) {
             SearchScreenRoute(
                 onBack = { navController.popBackStack() },
                 onPlay = { video -> navController.navigate(PlayerRoute(folderId = video.folderId, videoId = video.id)) },
             )
+            }
         }
         composable<SettingsRoute>(
             enterTransition = { enter },
@@ -114,10 +116,12 @@ fun AppNavHost(
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
+            ProvideNavScope(sharedLayout, this) {
             SettingsScreenRoute(
                 onBack = { navController.popBackStack() },
                 onOpenLicences = { navController.navigate(LicencesRoute) },
             )
+            }
         }
         composable<LicencesRoute>(
             enterTransition = { enter },
@@ -125,10 +129,13 @@ fun AppNavHost(
             popEnterTransition = { popEnter },
             popExitTransition = { popExit },
         ) {
+            ProvideNavScope(sharedLayout, this) {
             LicencesScreen(onBack = { navController.popBackStack() })
+            }
         }
         composable<PlayerRoute> { entry ->
             val external = entry.arguments?.getString("externalUri") != null
+            ProvideNavScope(sharedLayout, this) {
             // The player is always the black palette, whatever theme the rest of the app uses: video sits on black.
             OwnPlayTheme(AmoledPalette.withAccent(LocalAccentChoice.current)) {
                 PlayerScreenRoute(
@@ -141,6 +148,7 @@ fun AppNavHost(
                         }
                     },
                 )
+            }
             }
         }
     }
