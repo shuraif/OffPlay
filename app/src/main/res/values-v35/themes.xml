@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android 15 and later (API 35+). The app targets API 36, so it draws edge to edge and the system bars are
+        transparent by default: setting statusBarColor, navigationBarColor or the short-edges cutout mode is deprecated
+        and has no effect, and Play flags it. The cutout is handled in code with enableEdgeToEdge() and the window
+        insets. The contrast switches stay: they are not deprecated and keep the bars from getting a scrim.
+    -->
+    <style name="Theme.OwnPlay" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/midnight_background</item>
+        <item name="android:colorBackground">@color/midnight_background</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:windowSplashScreenBackground">@color/midnight_background</item>
+    </style>
+</resources>

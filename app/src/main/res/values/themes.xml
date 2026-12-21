@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+        The base theme, used on Android 13 and 14 (API 33 and 34). Those versions still draw the system bars, so they
+        are made transparent here, and the cutout is used on short edges, as before. On Android 15+ (API 35) the bars
+        are transparent by default and these items are deprecated, so values-v35 repeats the theme without them.
+    -->
     <style name="Theme.OwnPlay" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/midnight_background</item>
         <item name="android:colorBackground">@color/midnight_background</item>
