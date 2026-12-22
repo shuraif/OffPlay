@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.util.Rational
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -72,7 +73,8 @@ class PipController(private val activity: Activity) {
             .setAutoEnterEnabled(info.autoEnter)
             .setSeamlessResizeEnabled(true)
             .setActions(actions(info))
-        if (info.title.isNotBlank()) builder.setTitle(info.title)
+        // setTitle needs Android 13; below that the window simply has no title.
+        if (Build.VERSION.SDK_INT >= 33 && info.title.isNotBlank()) builder.setTitle(info.title)
         val shape = PipPolicy.aspect(info.videoWidth, info.videoHeight)
         if (shape != null) builder.setAspectRatio(Rational(shape.width, shape.height))
         info.sourceRect?.let { builder.setSourceRectHint(Rect(it.left, it.top, it.right, it.bottom)) }

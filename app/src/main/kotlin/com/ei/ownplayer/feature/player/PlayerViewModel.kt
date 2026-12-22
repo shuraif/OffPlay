@@ -336,7 +336,7 @@ class PlayerViewModel @Inject constructor(
             return PlaybackRequests.fromLibrary(getVideos(all, route.folderId, videoSort), route.videoId)
         }
         val info = resolver.resolve(externalUri)
-        // Siblings need MediaStore access; without READ_MEDIA_VIDEO the list is simply empty (single item).
+        // Siblings need MediaStore access; without the media permission the list is simply empty (single item).
         val folderId = MediaKeys.mediaStoreVideoId(externalUri)?.let { id -> all.firstOrNull { it.id == id }?.folderId }
         val siblings = folderId?.let { getVideos(all, it, videoSort) }.orEmpty()
         val launch = ExternalLaunch(externalUri, route.title, route.startPositionMs.takeIf { it > 0 })

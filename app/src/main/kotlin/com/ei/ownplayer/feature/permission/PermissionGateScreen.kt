@@ -40,7 +40,7 @@ import com.ei.ownplayer.ui.theme.OnAccent
 import com.ei.ownplayer.ui.theme.OnBlack
 
 /**
- * Wraps [content]: shows the black rationale screen until `READ_MEDIA_VIDEO` is fully granted.
+ * Wraps [content]: shows the black rationale screen until the device's media permission is fully granted (see [MediaPermission]).
  * Re-checks on resume so returning from app settings unlocks the library without a restart.
  */
 @Composable
@@ -71,7 +71,7 @@ fun PermissionGate(content: @Composable () -> Unit) {
     val permanentlyDenied = MediaPermission.isPermanentlyDenied(context, hasRequested)
     PermissionRationale(
         permanentlyDenied = permanentlyDenied,
-        onGrant = { launcher.launch(MediaPermission.PERMISSION) },
+        onGrant = { launcher.launch(MediaPermission.permission()) },
         onOpenSettings = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))

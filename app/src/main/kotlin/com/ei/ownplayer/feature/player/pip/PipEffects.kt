@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,8 +47,15 @@ fun PipSession(controller: PipController?, info: PipInfo, onCommand: (PipCommand
                 PipController.commandOf(intent)?.let(currentOnCommand)
             }
         }
-        // Not exported: only this app's own PendingIntents can reach it.
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(PipController.ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val filter = IntentFilter(PipController.ACTION)
+        // Android 13+ takes the "not exported" flag, so only this app's own PendingIntents can reach the receiver. Android 12
+        // would require a permission this app does not declare (AndroidX's workaround is removed in the manifest), so there
+        // the plain registration is used: the intent is still sent only to this package.
+        if (Build.VERSION.SDK_INT >= 33) {
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
         onDispose {
             context.unregisterReceiver(receiver)
             controller.release()
