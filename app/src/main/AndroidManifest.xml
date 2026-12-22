@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 12 and 12L only: the storage permission that lets the library list videos. Android 13 and later never see it
+         (maxSdkVersion) and use READ_MEDIA_VIDEO above. Approved for Android 12 support; see CLAUDE.md §7.4. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 

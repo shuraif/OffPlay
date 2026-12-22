@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AppTheme {
-                // Files the caller granted play without READ_MEDIA_VIDEO, so an external launch bypasses the gate.
+                // Files the caller granted play without the media permission, so an external launch bypasses the gate.
                 // The player reports FileUnreadable with a "Grant access" action if the file really is unreadable.
                 if (startedExternally) {
                     Host()

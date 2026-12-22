@@ -23,7 +23,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ei.ownplayer"
-        minSdk = 33
+        minSdk = 31
         targetSdk = 36
         versionCode = 13
         versionName = "0.1.12"
