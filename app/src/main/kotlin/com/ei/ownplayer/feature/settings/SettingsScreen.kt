@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SkipNext
@@ -131,6 +132,14 @@ fun SettingsScreen(state: SettingsUiState, onAction: (SettingsAction) -> Unit, o
                     summary = stringResource(R.string.settings_remember_speed_desc),
                     checked = state.rememberSpeed,
                     onCheckedChange = { onAction(SettingsAction.SetRememberSpeed(it)) },
+                )
+                SettingsRowDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Filled.PictureInPictureAlt,
+                    title = stringResource(R.string.settings_auto_pip),
+                    summary = stringResource(R.string.settings_auto_pip_desc),
+                    checked = state.autoPip,
+                    onCheckedChange = { onAction(SettingsAction.SetAutoPip(it)) },
                 )
             }
 

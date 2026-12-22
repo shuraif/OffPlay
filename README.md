@@ -19,6 +19,7 @@ An offline-first, ad-free, gesture-driven video player for Android. It plays the
 
 **Playback**
 - Resume where you stopped, with a progress bar on each thumbnail. A video counts as watched once you have passed 95% of it.
+- Picture-in-picture: leaving the app while a video plays shrinks it into a small window (switchable in Settings), with previous, play/pause and next buttons; the picture-in-picture button in the player does the same.
 - Gestures: swipe the left half for brightness and the right half for volume (up to 200%, with a boost for quiet files), slide across the picture to seek, double-tap a side to skip, pinch to zoom, and tap to show the controls.
 - Aspect modes (Fit, Crop, Stretch, 100%), plus a set of aspect ratios for files stored with the wrong shape.
 - Playback speed from 0.5x to 3.0x, with a slider and presets.
@@ -58,7 +59,6 @@ On installs from Google Play, OwnPlay may ask you to rate it after your 2nd and 
 Playback, the library, gestures, themes, copy and move, and background audio are built and in use.
 
 Not yet built:
-- **Picture-in-picture.** Leaving the app does not shrink the video into a window.
 - **Custom notification buttons.** The media notification uses the system's standard controls only; OwnPlay's own skip buttons are not added to it.
 
 See [CLAUDE.md](CLAUDE.md) for the architecture, the decisions and the roadmap.

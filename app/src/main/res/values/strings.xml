@@ -348,6 +348,12 @@
     <string name="partial_message">This file is partial or corrupted: only %1$d%% of it was saved (%2$s of %3$s). It will play from the start but stop early, and seeking may not work.</string>
     <string name="partial_play_anyway">Play anyway</string>
 
+    <!-- Picture-in-picture -->
+    <string name="player_pip">Picture in picture</string>
+    <string name="pip_unavailable">Picture-in-picture is not available. Check that it is allowed for OwnPlay in the system settings.</string>
+    <string name="settings_auto_pip">Picture-in-picture</string>
+    <string name="settings_auto_pip_desc">Shrink the video into a small window when you leave the app while it plays.</string>
+
     <!-- Background audio -->
     <string name="player_play_as_audio">Play as audio</string>
 

@@ -87,6 +87,16 @@ data class PlayerUiState(
     val forcedLandscape: Boolean? = null,
     /** Non-null while the "partial file" warning is showing; playback has not started yet. */
     val partialWarning: PartialFile? = null,
+
+    // ---- Picture-in-picture (Milestone 4) ----
+    /** Saved setting: leaving the app while a video plays shrinks it into a window by itself. */
+    val autoPip: Boolean = true,
+    /** True while the app is shown as the small window: all chrome is hidden. Set by the screen, not the view model. */
+    val inPip: Boolean = false,
+    /** False on a device without picture-in-picture, so the button is not shown. Set by the screen. */
+    val pipAvailable: Boolean = false,
+    /** "Play as audio" is on: leaving the app keeps only the sound, so it must not shrink into a window. */
+    val playAsAudio: Boolean = false,
 )
 
 @Immutable
@@ -166,6 +176,8 @@ sealed interface PlayerAction {
     data object PlayPartialAnyway : PlayerAction
     /** More menu → "Play as audio": keep the sound playing and leave the app (§5.3.5). */
     data object PlayAsAudio : PlayerAction
+    /** The picture-in-picture button: shrink the video into a window. Handled by the screen, which owns the activity. */
+    data object EnterPip : PlayerAction
     /** The activity stopped; [screenOff] tells a screen turning off apart from leaving the app. */
     data class AppBackgrounded(val screenOff: Boolean) : PlayerAction
     data object AppForegrounded : PlayerAction

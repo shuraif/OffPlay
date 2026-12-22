@@ -24,6 +24,7 @@ class SettingsViewModel @Inject constructor(
                 afterVideoEnds = it.afterVideoEnds,
                 backgroundPlay = it.backgroundPlay,
                 rememberSpeed = it.rememberSpeed,
+                autoPip = it.autoPip,
                 keepBoost = it.keepBoost,
                 seekWhileDragging = it.seekWhileDragging,
                 seekStepSec = it.seekStepSec,
@@ -46,6 +47,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsAction.SetAfterVideoEnds -> settings.setAfterVideoEnds(action.choice)
                 is SettingsAction.SetBackgroundPlay -> settings.setBackgroundPlay(action.mode)
                 is SettingsAction.SetRememberSpeed -> settings.setRememberSpeed(action.enabled)
+                is SettingsAction.SetAutoPip -> settings.setAutoPip(action.enabled)
                 is SettingsAction.SetKeepBoost -> settings.setKeepBoost(action.enabled)
                 is SettingsAction.SetSeekWhileDragging -> settings.setSeekWhileDragging(action.enabled)
                 is SettingsAction.SetSeekStep -> if (action.seconds in SEEK_STEPS) settings.setSeekStepSec(action.seconds)

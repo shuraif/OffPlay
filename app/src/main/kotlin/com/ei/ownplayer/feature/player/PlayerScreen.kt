@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +91,12 @@ import com.ei.ownplayer.feature.player.gesture.PinchDelta
 import com.ei.ownplayer.feature.player.gesture.SeekPreview
 import com.ei.ownplayer.feature.player.gesture.ZoomMath
 import com.ei.ownplayer.feature.player.gesture.ZoomValues
+import com.ei.ownplayer.feature.player.pip.PipCommand
+import com.ei.ownplayer.feature.player.pip.PipController
+import com.ei.ownplayer.feature.player.pip.PipInfo
+import com.ei.ownplayer.feature.player.pip.PipPolicy
+import com.ei.ownplayer.feature.player.pip.PipSession
+import com.ei.ownplayer.feature.player.pip.rememberInPipMode
 import com.ei.ownplayer.feature.player.sheets.AudioTrackSheet
 import com.ei.ownplayer.feature.player.sheets.DecoderSheet
 import com.ei.ownplayer.feature.player.sheets.SpeedSheet
@@ -101,6 +108,7 @@ import com.ei.ownplayer.feature.player.surface.VideoSurface
 import com.ei.ownplayer.playback.AudioBoostMath
 import com.ei.ownplayer.ui.components.BlackDialog
 import com.ei.ownplayer.ui.theme.Accent
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayerRoute(
@@ -112,7 +120,13 @@ fun PlayerRoute(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
-    PlayerEffects(viewModel, snackbar, onExitRequest = onExit)
+    val activity = context.findActivity()
+    val pip = remember(activity) { activity?.let(::PipController) }
+    val inPip = rememberInPipMode(activity)
+    val scope = rememberCoroutineScope()
+    val pipUnavailable = stringResource(R.string.pip_unavailable)
+
+    PlayerEffects(viewModel, snackbar, onExitRequest = onExit, inPip = { activity?.isInPictureInPictureMode == true })
 
     // The notification permission is asked the first time the user picks "Play as audio", not when a video starts:
     // the media notification only matters once sound plays in the background. The answer does not change what
@@ -120,12 +134,23 @@ fun PlayerRoute(
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.onAction(PlayerAction.PlayAsAudio)
     }
-    val onAction: (PlayerAction) -> Unit = remember(viewModel) {
+    val onAction: (PlayerAction) -> Unit = remember(viewModel, pip) {
         { action ->
-            if (action == PlayerAction.PlayAsAudio && NotificationPermission.shouldAsk(context)) {
-                notificationLauncher.launch(NotificationPermission.PERMISSION)
-            } else {
-                viewModel.onAction(action)
+            when {
+                // The activity owns picture-in-picture; the system may refuse (the user can switch it off per app).
+                action == PlayerAction.EnterPip -> {
+                    if (pip == null || !pip.enter()) scope.launch { snackbar.showSnackbar(pipUnavailable) }
+                }
+                // "Play as audio" keeps only the sound, so leaving the app must not shrink the video into a window.
+                action == PlayerAction.PlayAsAudio -> {
+                    pip?.suppressAutoEnter()
+                    if (NotificationPermission.shouldAsk(context)) {
+                        notificationLauncher.launch(NotificationPermission.PERMISSION)
+                    } else {
+                        viewModel.onAction(action)
+                    }
+                }
+                else -> viewModel.onAction(action)
             }
         }
     }
@@ -150,7 +175,6 @@ fun PlayerRoute(
 
     BackgroundPlayback(onAction = viewModel::onAction)
 
-    val activity = context.findActivity()
     val brightness = remember(activity) { activity?.let(::BrightnessController) }
     BrightnessEffects(brightness, state.restoredBrightness, state.brightnessChangedByUser) {
         viewModel.onAction(PlayerAction.PersistBrightness(it))
@@ -160,14 +184,26 @@ fun PlayerRoute(
         uri?.let { viewModel.onAction(PlayerAction.AddSubtitleFile(it)) }
     }
 
+    // Whether the window is the small picture-in-picture one belongs to the activity, not the view model.
+    val shown = remember(state, inPip, pip) { state.copy(inPip = inPip, pipAvailable = pip?.supported == true) }
     PlayerScreen(
-        state = state,
+        state = shown,
         player = player,
         snackbar = snackbar,
         onAction = onAction,
         onBack = onExit,
         brightness = brightness,
         onPickSubtitle = { pickSubtitle.launch(SUBTITLE_MIME_TYPES) },
+        pip = pip,
+        onPipCommand = { command ->
+            viewModel.onAction(
+                when (command) {
+                    PipCommand.PREVIOUS -> PlayerAction.Previous
+                    PipCommand.PLAY_PAUSE -> PlayerAction.TogglePlay
+                    PipCommand.NEXT -> PlayerAction.Next
+                },
+            )
+        },
         onGrantAccess = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -181,7 +217,7 @@ fun PlayerRoute(
 private val SUBTITLE_MIME_TYPES = arrayOf("text/*", "application/x-subrip", "application/octet-stream", "*/*")
 
 @Composable
-private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState, onExitRequest: () -> Unit) {
+private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostState, onExitRequest: () -> Unit, inPip: () -> Boolean) {
     val context = LocalContext.current
     val resumedText = stringResource(R.string.player_resumed, "%s")
     val startOver = stringResource(R.string.player_start_over)
@@ -212,7 +248,8 @@ private fun PlayerEffects(viewModel: PlayerViewModel, snackbar: SnackbarHostStat
                 PlayerEffect.SubtitleUnsupported -> snackbar.showSnackbar(subUnsupported)
                 PlayerEffect.SubtitleLoadFailed -> snackbar.showSnackbar(subFailed)
                 PlayerEffect.MoveToBackground -> context.findActivity()?.moveTaskToBack(true)
-                PlayerEffect.LeaveAfterEnd -> onExitRequest()
+                // In the small window the library must not appear: the video stays on its last frame instead.
+                PlayerEffect.LeaveAfterEnd -> if (!inPip()) onExitRequest()
             }
         }
     }
@@ -228,6 +265,8 @@ fun PlayerScreen(
     onGrantAccess: () -> Unit,
     brightness: BrightnessController? = null,
     onPickSubtitle: () -> Unit = {},
+    pip: PipController? = null,
+    onPipCommand: (PipCommand) -> Unit = {},
 ) {
     val loadingLabel = stringResource(R.string.player_loading)
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
@@ -259,8 +298,9 @@ fun PlayerScreen(
             if (!state.decoderSwitching) {
                 VideoSurface(
                     player = p,
-                    aspectMode = state.aspectMode,
-                    zoom = { currentState.zoom },
+                    // The small window already has the video's own shape, so it always shows the plain fit, unzoomed.
+                    aspectMode = if (state.inPip) AspectMode.FIT else state.aspectMode,
+                    zoom = { if (currentState.inPip) ZoomValues() else currentState.zoom },
                     videoWidthPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).first,
                     videoHeightPx = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation).second,
                     unappliedRotation = state.unappliedRotation,
@@ -270,13 +310,13 @@ fun PlayerScreen(
             SubtitleLayer(
                 player = p,
                 style = state.subtitleStyle,
-                bottomLift = if (state.controlsVisible && !state.locked) CONTROLS_HEIGHT else 0.dp,
+                bottomLift = if (state.controlsVisible && !state.locked && !state.inPip) CONTROLS_HEIGHT else 0.dp,
             )
         }
 
         PlayerGestures(state, player, brightness, viewSize, onAction)
 
-        DoubleTapFeedback(state.doubleTap, Modifier.fillMaxSize())
+        if (!state.inPip) DoubleTapFeedback(state.doubleTap, Modifier.fillMaxSize())
 
         if (state.isLoading && state.error == null) {
             CircularProgressIndicator(
@@ -285,11 +325,11 @@ fun PlayerScreen(
             )
         }
 
-        AnimatedVisibility(state.controlsVisible && state.error == null && !state.locked, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(state.controlsVisible && state.error == null && !state.locked && !state.inPip, enter = fadeIn(), exit = fadeOut()) {
             PlayerControls(state, onAction, onBack)
         }
 
-        Indicators(state, onAction)
+        if (!state.inPip) Indicators(state, onAction)
 
         state.error?.let { error ->
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -297,7 +337,7 @@ fun PlayerScreen(
             }
         }
 
-        state.tutorial?.let { progress ->
+        state.tutorial?.takeIf { !state.inPip }?.let { progress ->
             GestureTutorial(
                 progress = progress,
                 seekStepSec = state.seekStepSec,
@@ -306,21 +346,54 @@ fun PlayerScreen(
             )
         }
 
-        if (state.locked) LockLayer(state, onAction)
+        if (state.locked && !state.inPip) LockLayer(state, onAction)
 
         // Lifted above the bottom controls while they are visible, so the pill never covers the seek bar.
-        PlayerSnackbarHost(
-            snackbar,
-            Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (state.controlsVisible && !state.locked) CONTROLS_HEIGHT else 16.dp),
-        )
+        if (!state.inPip) {
+            PlayerSnackbarHost(
+                snackbar,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = if (state.controlsVisible && !state.locked) CONTROLS_HEIGHT else 16.dp),
+            )
+        }
     }
 
-    PlayerSheets(state, onAction, onPickSubtitle)
-    ResumePrompt(state, onAction)
-    state.partialWarning?.let { PartialFileDialog(it, onPlay = { onAction(PlayerAction.PlayPartialAnyway) }, onCancel = onBack) }
+    // Panels and dialogs are separate windows and would not fit the small window, so none is shown there.
+    if (!state.inPip) {
+        PlayerSheets(state, onAction, onPickSubtitle)
+        ResumePrompt(state, onAction)
+        state.partialWarning?.let { PartialFileDialog(it, onPlay = { onAction(PlayerAction.PlayPartialAnyway) }, onCancel = onBack) }
+    }
+
+    val (shownWidth, shownHeight) = VideoRotation.displayed(state.videoWidth, state.videoHeight, state.unappliedRotation)
+    PipSession(
+        controller = pip,
+        info = PipInfo(
+            title = state.title,
+            playing = state.isPlaying,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+            videoWidth = shownWidth,
+            videoHeight = shownHeight,
+            autoEnter = PipPolicy.autoEnter(
+                enabled = state.autoPip,
+                playing = state.isPlaying,
+                hasError = state.error != null,
+                promptShowing = state.resumePromptMs != null || state.partialWarning != null,
+                playAsAudio = state.playAsAudio,
+            ),
+            sourceRect = PipPolicy.sourceRect(
+                containerWidth = viewSize.width,
+                containerHeight = viewSize.height,
+                videoWidth = shownWidth,
+                videoHeight = shownHeight,
+                fitsScreen = (state.aspectMode == AspectMode.FIT || state.aspectMode == AspectMode.AUTO) && state.zoom.scale <= 1f,
+            ),
+        ),
+        onCommand = onPipCommand,
+    )
 }
 
 /**
@@ -369,7 +442,7 @@ private fun PlayerGestures(
         )
     }
     GestureOverlay(
-        enabled = state.error == null && state.resumePromptMs == null && state.sheet == null && !state.locked,
+        enabled = state.error == null && state.resumePromptMs == null && state.sheet == null && !state.locked && !state.inPip,
         inputs = inputs,
         onEffect = { effect ->
             when (effect) {

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -136,7 +137,7 @@ fun PlayerControls(
 
 /**
  * Aspect at the start, rotate at the end, the transport centred between them (equal-weight sides keep it exactly
- * centred). Landscape puts speed beside rotate. PiP arrives with Milestone 4.
+ * centred). Landscape puts speed beside rotate; the picture-in-picture button sits beside rotate when the device has it.
  */
 @Composable
 private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wide: Boolean) {
@@ -145,6 +146,7 @@ private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wi
         TransportButtons(state, onAction)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (wide) SpeedChip(state, onAction)
+            if (state.pipAvailable) PipButton(onAction)
             RotateButton(onAction)
         }
     }
@@ -154,6 +156,13 @@ private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wi
 private fun LockButton(onAction: (PlayerAction) -> Unit) {
     IconButton(onClick = { onAction(PlayerAction.Lock) }, Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Lock, stringResource(R.string.player_lock), tint = OnBlack)
+    }
+}
+
+@Composable
+private fun PipButton(onAction: (PlayerAction) -> Unit) {
+    IconButton(onClick = { onAction(PlayerAction.EnterPip) }, Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.PictureInPictureAlt, stringResource(R.string.player_pip), tint = OnBlack)
     }
 }
 
