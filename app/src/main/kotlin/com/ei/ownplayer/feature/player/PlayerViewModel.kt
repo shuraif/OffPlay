@@ -238,6 +238,7 @@ class PlayerViewModel @Inject constructor(
                 seekStepSec = prefs.seekStepSec,
                 aspectButton = prefs.aspectButton,
                 timeDisplay = prefs.timeDisplay,
+                autoPip = prefs.autoPip,
                 aspectMode = aspectMode,
                 zoom = if (aspectMode == it.aspectMode) it.zoom else ZoomValues(),
                 unlockOnLongPress = prefs.unlockMode == UnlockMode.LONG_PRESS,
@@ -661,6 +662,7 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.SetSubtitleStyle -> setSubtitleStyle(action.style)
             PlayerAction.PlayPartialAnyway -> playPartialAnyway()
             PlayerAction.PlayAsAudio -> playAsAudio()
+            PlayerAction.EnterPip -> Unit // needs the activity; the screen handles it
             is PlayerAction.AppBackgrounded -> onBackgrounded(action.screenOff)
             PlayerAction.AppForegrounded -> onForegrounded()
             is PlayerAction.VolumeKey -> {
@@ -676,6 +678,7 @@ class PlayerViewModel @Inject constructor(
     private fun playAsAudio() {
         val p = _player.value ?: return
         playAsAudioRequested = true
+        _state.update { it.copy(playAsAudio = true) }
         if (atEnd(p)) p.seekTo(0)
         p.play()
         viewModelScope.launch { _effects.send(PlayerEffect.MoveToBackground) }
@@ -704,6 +707,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun onForegrounded() {
         playAsAudioRequested = false
+        _state.update { if (it.playAsAudio) it.copy(playAsAudio = false) else it }
         if (!videoDisabledForBackground) return
         videoDisabledForBackground = false
         val p = _player.value ?: return

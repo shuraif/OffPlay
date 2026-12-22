@@ -12,7 +12,7 @@ import com.ei.ownplayer.data.settings.TimeDisplay
 import com.ei.ownplayer.data.settings.UnlockMode
 import com.ei.ownplayer.domain.model.NewVideoPolicy
 
-/** Only settings the app actually honours are shown; stored-but-unused keys (passthrough, auto-PiP, long-press 2x) are not. */
+/** Only settings the app actually honours are shown; stored-but-unused keys (passthrough, long-press 2x) are not. */
 @Immutable
 data class SettingsUiState(
     val decoderMode: DecoderMode = DecoderMode.HARDWARE_FIRST,
@@ -20,6 +20,7 @@ data class SettingsUiState(
     val afterVideoEnds: AfterVideoEnds = AfterVideoEnds.PLAY_NEXT,
     val backgroundPlay: BackgroundPlay = BackgroundPlay.OFF,
     val rememberSpeed: Boolean = false,
+    val autoPip: Boolean = true,
     val keepBoost: Boolean = false,
     val seekWhileDragging: Boolean = true,
     val seekStepSec: Int = 10,
@@ -38,6 +39,7 @@ sealed interface SettingsAction {
     data class SetAfterVideoEnds(val choice: AfterVideoEnds) : SettingsAction
     data class SetBackgroundPlay(val mode: BackgroundPlay) : SettingsAction
     data class SetRememberSpeed(val enabled: Boolean) : SettingsAction
+    data class SetAutoPip(val enabled: Boolean) : SettingsAction
     data class SetKeepBoost(val enabled: Boolean) : SettingsAction
     data class SetSeekWhileDragging(val enabled: Boolean) : SettingsAction
     data class SetSeekStep(val seconds: Int) : SettingsAction
