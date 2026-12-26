@@ -437,7 +437,6 @@ private fun PlayerGestures(
             volume = { currentState.volumeLevel },
             position = { player?.currentPosition ?: 0L },
             duration = { player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L },
-            zoomed = { currentState.zoom.scale > 1f },
             volumeMax = { if (currentState.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f },
         )
     }
@@ -458,8 +457,6 @@ private fun PlayerGestures(
                 is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
                 is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
                 GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
-                is GestureEffect.Panned ->
-                    onAction(PlayerAction.ZoomChanged(pan(currentState, currentSize, effect.dx, effect.dy)))
                 GestureEffect.ZoomStarted -> onAction(PlayerAction.Pinching(true))
                 GestureEffect.ZoomEnded -> onAction(PlayerAction.Pinching(false))
             }
@@ -482,11 +479,6 @@ private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValue
     // Centroid relative to the view centre, which is the graphicsLayer pivot.
     val c = d.centroid - Offset(view.width / 2f, view.height / 2f)
     return ZoomMath.transform(state.zoom, d.zoom, c.x, c.y, d.pan.x, d.pan.y, cw, ch, view.width.toFloat(), view.height.toFloat())
-}
-
-private fun pan(state: PlayerUiState, view: IntSize, dx: Float, dy: Float): ZoomValues {
-    val (cw, ch) = contentSize(state, view)
-    return ZoomMath.pan(state.zoom, dx, dy, cw, ch, view.width.toFloat(), view.height.toFloat())
 }
 
 @Composable

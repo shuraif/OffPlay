@@ -171,21 +171,18 @@ class GestureReducerTest {
         assertTrue(t.effects.isEmpty())
     }
 
-    // ---- zoomed: one finger pans ----
+    // ---- one-finger gestures always work (zoom/pan is two-finger) ----
 
-    @Test fun `when zoomed a one finger drag pans instead of seeking`() {
-        val s = step(GestureState.Idle, GestureEvent.Down(Point(400f, 500f), false, 0.5f, 0.5f, 0L, 60_000L, zoomed = true)).state
-        val t = step(s, GestureEvent.Move(Point(500f, 520f)))
-        assertTrue(t.state is GestureState.Pan)
-        assertEquals(GestureEffect.Panned(100f, 20f), t.effect)
-        val next = step(t.state, GestureEvent.Move(Point(530f, 510f)))
-        assertEquals(GestureEffect.Panned(30f, -10f), next.effect) // deltas are incremental
-        assertNull(step(next.state, GestureEvent.AllUp).effect)
-    }
+    @Test fun `one finger vertical drags adjust brightness and volume regardless of zoom`() {
+        val left = step(GestureState.Idle, GestureEvent.Down(Point(400f, 500f), false, 0.5f, 0.5f, 0L, 60_000L)).state
+        val leftMove = step(left, GestureEvent.Move(Point(400f, 400f)))
+        assertTrue(leftMove.state is GestureState.Brightness)
+        assertTrue(leftMove.effect is GestureEffect.BrightnessChanged)
 
-    @Test fun `when zoomed a tap is still a tap`() {
-        val s = step(GestureState.Idle, GestureEvent.Down(Point(400f, 500f), false, 0.5f, 0.5f, zoomed = true)).state
-        assertEquals(GestureEffect.Tap(Point(400f, 500f)), step(s, GestureEvent.AllUp).effect)
+        val right = step(GestureState.Idle, GestureEvent.Down(Point(1600f, 500f), false, 0.5f, 0.5f, 0L, 60_000L)).state
+        val rightMove = step(right, GestureEvent.Move(Point(1600f, 400f)))
+        assertTrue(rightMove.state is GestureState.Volume)
+        assertTrue(rightMove.effect is GestureEffect.VolumeChanged)
     }
 
     // ---- volume boost range ----
