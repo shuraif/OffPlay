@@ -17,7 +17,7 @@ object GestureReducer {
             event.inDeadZone -> Transition(GestureState.Cancelled)
             else -> Transition(
                 GestureState.Pending(
-                    event.position, event.brightness, event.volume, event.positionMs, event.durationMs, event.zoomed,
+                    event.position, event.brightness, event.volume, event.positionMs, event.durationMs,
                 ),
             )
         }
@@ -53,7 +53,6 @@ object GestureReducer {
         is GestureState.Volume ->
             Transition(state, GestureEffect.VolumeChanged(levelAt(state.startValue, state.start, p, config, config.volumeMax)))
         is GestureState.Seek -> seekTransition(state, p, config)
-        is GestureState.Pan -> Transition(GestureState.Pan(p), GestureEffect.Panned(p.x - state.last.x, p.y - state.last.y))
         else -> Transition(state)
     }
 
@@ -62,7 +61,6 @@ object GestureReducer {
         val dy = p.y - state.start.y
         return when {
             hypot(dx, dy) <= config.touchSlopPx -> Transition(state)
-            state.zoomed -> Transition(GestureState.Pan(p), GestureEffect.Panned(dx, dy))
             abs(dx) > abs(dy) * AXIS_RATIO ->
                 if (state.durationMs <= 0L) {
                     Transition(GestureState.Horizontal)

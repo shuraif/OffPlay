@@ -38,7 +38,6 @@ class GestureInputs(
     val volume: () -> Float,
     val position: () -> Long,
     val duration: () -> Long,
-    val zoomed: () -> Boolean,
     /** 1 for 0–100%, 2 when the volume boost to 200% is available. */
     val volumeMax: () -> Float,
 )
@@ -144,7 +143,6 @@ fun GestureOverlay(
                         dispatch(
                             GestureEvent.Down(
                                 start, deadZone, read.brightness(), read.volume(), read.position(), read.duration(),
-                                read.zoomed(),
                             ),
                         )
                         var previous: PointerEvent? = null
@@ -203,4 +201,4 @@ private fun Offset.toPoint() = Point(x, y)
 
 private fun GestureState.isLocked() =
     this is GestureState.Brightness || this is GestureState.Volume || this is GestureState.Seek ||
-        this is GestureState.Horizontal || this is GestureState.Pan || this == GestureState.Zoom
+        this is GestureState.Horizontal || this == GestureState.Zoom

@@ -22,8 +22,6 @@ sealed interface GestureState {
         val volume: Float,
         val positionMs: Long,
         val durationMs: Long,
-        /** Zoomed in: a one-finger drag pans the picture instead of seeking or changing levels (§5.2.6). */
-        val zoomed: Boolean = false,
     ) : GestureState
 
     data class Brightness(val start: Point, val startValue: Float) : GestureState
@@ -40,9 +38,6 @@ sealed interface GestureState {
 
     /** Locked to the horizontal axis but the duration is unknown, so there is nothing to scrub. */
     data object Horizontal : GestureState
-
-    /** One-finger pan of a zoomed picture; [last] is where the previous move ended. */
-    data class Pan(val last: Point) : GestureState
 
     /** Two or more fingers: pinch-zoom and two-finger pan, locked until every finger lifts. */
     data object Zoom : GestureState
@@ -61,7 +56,6 @@ sealed interface GestureEvent {
         /** Current playback position and duration, used as the start of a horizontal scrub. */
         val positionMs: Long = 0L,
         val durationMs: Long = 0L,
-        val zoomed: Boolean = false,
     ) : GestureEvent
 
     data class Move(val position: Point) : GestureEvent
@@ -91,7 +85,6 @@ sealed interface GestureEffect {
     /** Scrub abandoned (a second finger went down, or released where it started): do not seek. */
     data object SeekCancelled : GestureEffect
 
-    data class Panned(val dx: Float, val dy: Float) : GestureEffect
     data object ZoomStarted : GestureEffect
     data object ZoomEnded : GestureEffect
 }
